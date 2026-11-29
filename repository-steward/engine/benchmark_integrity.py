@@ -64,13 +64,9 @@ def validate_benchmark_result(result: dict) -> dict:
                     timing_values_valid = False
             if timing_values_valid:
                 if row["min_ms"] > row["median_ms"]:
-                    problems.append(
-                        f"results[{index}].min_ms must be <= results[{index}].median_ms"
-                    )
+                    problems.append(f"results[{index}].min_ms must be <= results[{index}].median_ms")
                 if row["median_ms"] > row["p90_ms"]:
-                    problems.append(
-                        f"results[{index}].median_ms must be <= results[{index}].p90_ms"
-                    )
+                    problems.append(f"results[{index}].median_ms must be <= results[{index}].p90_ms")
             if not _finite_number(row.get("gb_per_s")) or row["gb_per_s"] < 0:
                 problems.append(f"results[{index}].gb_per_s must be finite and non-negative")
     return {
