@@ -57,9 +57,20 @@ def validate_benchmark_result(result: dict) -> dict:
                 problems.append(f"results[{index}] is missing kernel")
             if not _positive_int(row.get("n")):
                 problems.append(f"results[{index}].n must be a positive integer")
+            timing_values_valid = True
             for key in ("median_ms", "min_ms", "p90_ms"):
                 if not _finite_number(row.get(key)) or row[key] <= 0:
                     problems.append(f"results[{index}].{key} must be finite and positive")
+                    timing_values_valid = False
+            if timing_values_valid:
+                if row["min_ms"] > row["median_ms"]:
+                    problems.append(
+                        f"results[{index}].min_ms must be <= results[{index}].median_ms"
+                    )
+                if row["median_ms"] > row["p90_ms"]:
+                    problems.append(
+                        f"results[{index}].median_ms must be <= results[{index}].p90_ms"
+                    )
             if not _finite_number(row.get("gb_per_s")) or row["gb_per_s"] < 0:
                 problems.append(f"results[{index}].gb_per_s must be finite and non-negative")
     return {
@@ -75,9 +86,11 @@ def analyze_benchmarks(results: list) -> dict:
     if not isinstance(results, list):
         raise ValueError("benchmark_results must be a list")
     reports = [validate_benchmark_result(item) for item in results]
+    valid_count = sum(item["state"] == "valid" for item in reports)
     return {
         "result_count": len(reports),
-        "valid_count": sum(item["state"] == "valid" for item in reports),
+        "valid_count": valid_count,
+        "invalid_count": len(reports) - valid_count,
         "reports": reports,
         "performance_claims_published": False,
     }
