@@ -77,9 +77,7 @@ def main():
             and rule.get("prevent_self_review") is True
             for rule in protection_rules
         ):
-            raise GateError(
-                "pr-repair-write must require a reviewer and prevent self-approval"
-            )
+            raise GateError("pr-repair-write must require a reviewer and prevent self-approval")
         pr = api("/repos/" + repository + "/pulls/%d" % number, token)
         if not pr:
             raise GateError("pull request not found")
