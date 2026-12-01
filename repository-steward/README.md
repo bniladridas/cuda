@@ -49,9 +49,10 @@ for these checks.
 - optional `readiness_policy.required_kinds`, `required_docs`,
   `require_benchmark_evidence`, `require_version_consistency`, and
   `block_on_health_warnings`
-- optional `version_evidence` with `declared_version` and
-  `release_version`. Missing version evidence is reported as unavailable,
-  never inferred from a tag or a project file alone.
+- `version_evidence`: the collector reads the literal `project(VERSION ...)`
+  from the root `CMakeLists.txt` and the tag of the latest published GitHub
+  release. Missing project versions or releases remain unavailable; tags and
+  project files are not used as substitutes for one another.
 - optional `integration_evidence` entries for `label_review` and
   `issue_landing`, each carrying state, observed head SHA, exact expected SHA,
   source, URL and details
