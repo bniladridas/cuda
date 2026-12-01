@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 MODEL = "openrouter/free"
@@ -135,8 +136,12 @@ def ask_model(data):
             result = json.loads(response.read().decode())
         raw = result["choices"][0]["message"]["content"]
         answer = json.loads(raw)
-    except Exception as exc:
-        raise ReviewError("model request or response failed: " + type(exc).__name__)
+    except urllib.error.HTTPError as exc:
+        raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise ReviewError(f"OpenRouter connection failed: {exc.reason}") from exc
+    except (KeyError, IndexError, TypeError, ValueError, UnicodeDecodeError) as exc:
+        raise ReviewError("model response was invalid: " + type(exc).__name__) from exc
     allowed_labels = set(data["known_labels"])
     allowed_milestones = {x["number"] for x in data["milestones"]}
     if not set(answer["labels"]) <= allowed_labels:
