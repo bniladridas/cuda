@@ -29,9 +29,21 @@ source of truth for their own behavior:
 | Squash merge | `squash-merge/`, `.github/workflows/squash-merge.yml` | Maintainer-authorized squash-only merge gate |
 | CI and GPU evidence | `.github/workflows/ci.yml`, other validation workflows | Build, test, security, and hardware-specific evidence |
 
-The existing engines are not yet one application. Their workflows have
-independent triggers, configuration, tests, permissions, and audit artifacts.
-The coordinator exposes read-only status adapters for Label Review and Issue Landing. A successful workflow run is not treated as proof of human approval. Validation evidence is additionally tied to the exact observed default-branch commit and retains workflow run ID and attempt, job identity, runner name/ID/group/labels, and run URL when GitHub exposes them. Runner labels are not proof of a GPU model; device identity remains `not_reported` unless a trusted validation artifact supplies it. The coordinator does not dispatch workflows or perform writes.
+Repository Steward is the read-only coordination application for these
+independently maintained engines and workflows. Its snapshot adapter collects
+GitHub and repository state; the report coordinator evaluates tracking,
+validation, repository health, benchmark integrity, release readiness, and
+integrations in one report. The engines retain their own entry points,
+configuration, tests, permissions, and audit artifacts. The coordinator does
+not replace their workflows or duplicate their write paths. It reads workflow
+status for Label Review and Issue Landing and per-PR evidence from PR Confidence
+and PR Scope Guard. A successful workflow run is not treated as proof of human
+approval. Validation evidence is tied to the exact observed default-branch
+commit and retains workflow run ID and attempt, job identity, runner
+name/ID/group/labels, and run URL when GitHub exposes them. Runner labels are
+not proof of a GPU model; device identity remains `not_reported` unless a
+trusted validation artifact supplies it. The coordinator does not dispatch
+workflows or perform writes.
 
 ## Logical architecture
 
@@ -48,8 +60,9 @@ The implementation has four layers:
 4. **Reports** present evidence, policy findings, unknown states, and suggested
    next steps. Reports must distinguish observed facts from recommendations.
 
-A future coordinator may invoke modules through these contracts. It must not
-duplicate their policy or silently replace their existing workflows.
+The current coordinator invokes the reporting modules through the shared
+snapshot and report flow. Keep module policy in its owning engine and do not
+silently replace existing workflows or approval boundaries.
 
 ### Proposed shared contracts
 
@@ -131,11 +144,12 @@ workflow.
 - **Not performed by the coordinator:** label application, issue closure,
   approval, branch updates, merges, and release publication.
 
-The remaining integration work is stronger end-to-end coverage across snapshot
-collection and report generation, plus keeping operational documentation
-aligned with the actual workflow. Every change must retain compatibility with
-the existing workflows. Do not migrate or rewrite a module solely to make its
-folder structure match a proposed architecture.
+End-to-end snapshot-to-report tests cover evidence propagation, read-only
+boundaries, workflow permissions, and advisory PR integrations. Keep this
+documentation aligned with the operational workflow as modules evolve. Any
+additional integration work should address a demonstrated gap. Every change
+must retain compatibility with existing workflows. Do not migrate or rewrite a
+module solely to make its folder structure match a proposed architecture.
 
 ## Deployment decision
 
