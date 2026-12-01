@@ -182,7 +182,9 @@ def load_version_evidence(repository: str, root: Path, *, runner=subprocess.run)
             declared_version = match.group(1).strip('"')
             declared_details = f"declared version read from {cmake_file.name}"
         else:
-            declared_details = "project version unavailable: no literal project(VERSION ...) was found in CMakeLists.txt"
+            declared_details = (
+                "project version unavailable: no literal project(VERSION ...) was found in CMakeLists.txt"
+            )
 
     release_version = None
     release_url = ""
@@ -201,7 +203,9 @@ def load_version_evidence(repository: str, root: Path, *, runner=subprocess.run)
                 release_url = release.get("html_url") or ""
                 release_details = "version read from the latest published GitHub release"
             else:
-                release_details = "published release version unavailable: latest release response had no usable published tag"
+                release_details = (
+                    "published release version unavailable: latest release response had no usable published tag"
+                )
 
     return {
         "declared_version": declared_version,

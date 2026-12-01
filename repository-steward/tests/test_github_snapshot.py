@@ -88,9 +88,7 @@ text
 
     def test_version_evidence_does_not_infer_missing_project_version(self):
         with tempfile.TemporaryDirectory() as temporary:
-            Path(temporary, "CMakeLists.txt").write_text(
-                "project(cuda_kernels LANGUAGES CXX)\n", encoding="utf-8"
-            )
+            Path(temporary, "CMakeLists.txt").write_text("project(cuda_kernels LANGUAGES CXX)\n", encoding="utf-8")
 
             def runner(*args, **kwargs):
                 return SimpleNamespace(
