@@ -102,6 +102,85 @@ class StewardEndToEndTests(unittest.TestCase):
         self.assertNotIn("issues: write", workflow)
         self.assertNotIn("pull-requests: write", workflow)
 
+    def test_unified_report_keeps_health_and_pr_evidence_advisory(self):
+        head_sha = "b" * 40
+        confidence = {
+            "rubric_version": 1,
+            "head_sha": head_sha,
+            "score": 4,
+            "categories": ["tests"],
+            "blockers": [],
+            "notes": [],
+            "pr": {"number": 21},
+            "files": {"available": True, "truncated": False},
+            "checks": {"available": True, "truncated": False},
+            "review": {"available": True, "threads_truncated": False},
+        }
+        scope = {
+            "version": 1,
+            "pr_number": 21,
+            "head_sha": head_sha,
+            "coverage": {"complete": True, "expected_files": 2, "fetched_files": 2},
+            "files": ["engine/steward.py", "tests/test_end_to_end.py"],
+            "findings": [{"code": "scope.advisory"}],
+            "counts": {"errors": 0, "warnings": 1},
+        }
+        report = build_report(
+            {
+                "repository": "example/cuda",
+                "head_sha": head_sha,
+                "generated_at": "2026-12-01T12:00:00Z",
+                "issues": [],
+                "pull_requests": [{"number": 21, "head_sha": head_sha}],
+                "pull_request_integrations": {
+                    "21": {
+                        "pr_confidence": {"workflow_state": "success", "evidence": confidence},
+                        "pr_scope_guard": {"workflow_state": "success", "evidence": scope},
+                    }
+                },
+                "integration_evidence": {
+                    "label_review": {"state": "success", "head_sha": head_sha, "expected_sha": head_sha},
+                    "issue_landing": {"state": "success", "head_sha": head_sha, "expected_sha": head_sha},
+                },
+                "files": {"README.md": "[missing](docs/not-present.md)"},
+                "validations": [
+                    {
+                        "kind": "gpu_runtime",
+                        "state": "skipped",
+                        "head_sha": head_sha,
+                        "source": "CI",
+                        "details": "No GPU runner was available.",
+                    }
+                ],
+            }
+        )
+
+        modules = report["modules"]
+        integrations = modules["integrations"]
+        self.assertEqual(modules["repository_health"]["finding_count"], 1)
+        self.assertEqual(modules["repository_health"]["findings"][0]["code"], "docs.link_missing")
+        self.assertTrue(any(item["code"] == "docs.link_missing" for item in report["findings"]))
+        self.assertEqual(
+            integrations["integrations"]["pr_confidence"]["pull_requests"]["21"]["state"],
+            "current",
+        )
+        self.assertEqual(
+            integrations["integrations"]["pr_scope_guard"]["pull_requests"]["21"]["state"],
+            "current",
+        )
+        self.assertEqual(integrations["integrations"]["label_review"]["approval_status"], "not_asserted")
+        self.assertEqual(integrations["integrations"]["issue_landing"]["approval_status"], "not_asserted")
+        self.assertTrue(integrations["integrations"]["squash_merge"]["approval_required"])
+        self.assertTrue(integrations["integrations"]["rebase_agent"]["approval_required"])
+        self.assertFalse(integrations["mutations_performed"])
+        self.assertTrue(
+            all(not item["coordinator_write_performed"] for item in integrations["integrations"].values())
+        )
+        self.assertFalse(modules["release_readiness"]["ready"])
+        gpu = next(item for item in modules["validation"]["evidence"] if item["kind"] == "gpu_runtime")
+        self.assertEqual(gpu["state"], "skipped")
+        self.assertFalse(modules["model_integration"]["enabled"])
+
 
 if __name__ == "__main__":
     unittest.main()
