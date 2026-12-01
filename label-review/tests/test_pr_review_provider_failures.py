@@ -1,11 +1,10 @@
 import json
 import os
+import sys
 import unittest
 import urllib.error
-from unittest.mock import patch
-
-import sys
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "label-review" / "engine"))
