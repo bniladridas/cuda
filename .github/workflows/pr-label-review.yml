@@ -86,7 +86,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download original proposal artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: pr-label-review-proposal-${{ github.run_id }}
           path: .
@@ -178,7 +178,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download reviewed proposal artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: pr-label-review-proposal-reviewed-${{ github.run_id }}
           path: .
