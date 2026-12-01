@@ -290,7 +290,8 @@ jobs:
           test "$(cat input/final-diff.sha256)" = "$EXPECTED_DIFF_SHA256"
           {
             echo "## PR repair write approval"
-            echo "Review the exact final.diff in the prepared-integration artifact before approving the pr-repair-write environment deployment."
+            echo "Review the exact final.diff in the prepared-integration artifact before approving"
+            echo "the pr-repair-write environment deployment."
             echo
             echo "- Pull request: #$PR_NUMBER"
             echo "- Operation: $OPERATION"
