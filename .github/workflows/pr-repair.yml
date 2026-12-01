@@ -280,9 +280,11 @@ jobs:
           git rev-parse "HEAD^{tree}" > prepared-tree.txt
           sha256sum final.diff | cut -d ' ' -f 1 > final-diff.sha256
           git bundle create prepared.bundle HEAD
-          echo "result_sha=$(cat prepared-sha.txt)" >> "$GITHUB_OUTPUT"
-          echo "result_tree=$(cat prepared-tree.txt)" >> "$GITHUB_OUTPUT"
-          echo "diff_sha256=$(cat final-diff.sha256)" >> "$GITHUB_OUTPUT"
+          {
+            echo "result_sha=$(cat prepared-sha.txt)"
+            echo "result_tree=$(cat prepared-tree.txt)"
+            echo "diff_sha256=$(cat final-diff.sha256)"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: prepared-integration
