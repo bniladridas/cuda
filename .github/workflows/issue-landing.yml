@@ -52,7 +52,7 @@ jobs:
       - name: Generate the read-only landing report
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue-number }}
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -149,7 +149,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch'
       && vars.ISSUE_LANDING_CLOSE_ENABLED == 'true'
-      && inputs.approved-report-digest != ''
+      && inputs['approved-report-digest'] != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
@@ -177,8 +177,8 @@ jobs:
       - name: Revalidate the approved report and close the exact issue
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue-number }}
-          APPROVED_DIGEST: ${{ inputs.approved-report-digest }}
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
+          APPROVED_DIGEST: ${{ inputs['approved-report-digest'] }}
         run: |
           python3 issue-landing/engine/landing.py close \
             --repo "$GITHUB_REPOSITORY" \
