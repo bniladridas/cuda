@@ -16,22 +16,41 @@ class RepairPolicyTests(unittest.TestCase):
         POLICY.validate_paths(["src/kernel.cu", "tests/test_kernel.py", "README.md"])
 
     def test_rejects_workflow_and_nested_ci_paths(self):
-        for path in (".github/workflows/pr-repair.yml", "src/.github/actions/build.yml", ".circleci/config.yml"):
+        paths = (
+            ".github/workflows/pr-repair.yml",
+            "src/.github/actions/build.yml",
+            ".circleci/config.yml",
+        )
+        for path in paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 POLICY.validate_paths([path])
 
     def test_rejects_dependency_and_build_manifests(self):
-        for path in ("pyproject.toml", "requirements-ci.txt", "Cargo.lock", "src/package.json", "CMakeLists.txt"):
+        paths = (
+            "pyproject.toml",
+            "requirements-ci.txt",
+            "Cargo.lock",
+            "src/package.json",
+            "CMakeLists.txt",
+        )
+        for path in paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 POLICY.validate_paths([path])
 
     def test_rejects_script_and_deployment_directories(self):
-        for path in ("scripts/release.sh", "deploy/run.py", "infra/terraform/main.tf", "hooks/pre-commit"):
+        paths = (
+            "scripts/release.sh",
+            "deploy/run.py",
+            "infra/terraform/main.tf",
+            "hooks/pre-commit",
+        )
+        for path in paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 POLICY.validate_paths([path])
 
     def test_rejects_unsafe_path_spellings(self):
-        for path in ("../outside.py", "/absolute.py", "src\\\\escape.py"):
+        paths = ("../outside.py", "/absolute.py", "src\\\\escape.py")
+        for path in paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 POLICY.validate_paths([path])
 
