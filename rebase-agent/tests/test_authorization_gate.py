@@ -36,7 +36,11 @@ class AuthorizationGateTests(unittest.TestCase):
             "/repos/owner/repo": {"default_branch": "main"},
             "/repos/owner/repo/environments/pr-repair-write": {
                 "protection_rules": [
-                    {"type": "required_reviewers", "reviewers": [{"type": "User", "id": 1}], "prevent_self_review": True}
+                    {
+                        "type": "required_reviewers",
+                        "reviewers": [{"type": "User", "id": 1}],
+                        "prevent_self_review": True,
+                    }
                 ]
             },
             "/repos/owner/repo/pulls/12": {
@@ -69,10 +73,12 @@ class AuthorizationGateTests(unittest.TestCase):
                     with self.assertRaises(SystemExit) as raised:
                         GATE.main()
         self.assertEqual(raised.exception.code, 1)
-        self.assertIn("required environment reviewer", stderr.getvalue())
+        self.assertIn("must require a reviewer", stderr.getvalue())
 
     def test_rejects_environment_that_allows_self_approval(self):
-        self.api_responses["/repos/owner/repo/environments/pr-repair-write"]["protection_rules"][0]["prevent_self_review"] = False
+        self.api_responses["/repos/owner/repo/environments/pr-repair-write"]["protection_rules"][0][
+            "prevent_self_review"
+        ] = False
         with patch.dict(os.environ, self.environment, clear=True):
             with patch.object(GATE, "api", side_effect=self.api_responses.get):
                 stderr = io.StringIO()
