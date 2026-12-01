@@ -41,6 +41,10 @@ jobs:
   authorize:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     outputs:
       branch: ${{ steps.gate.outputs.branch }}
       base_branch: ${{ steps.gate.outputs.base_branch }}
@@ -181,6 +185,7 @@ jobs:
     outputs:
       result_sha: ${{ steps.prepare.outputs.result_sha }}
       result_tree: ${{ steps.prepare.outputs.result_tree }}
+      diff_sha256: ${{ steps.prepare.outputs.diff_sha256 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -206,6 +211,7 @@ jobs:
           git apply --check --whitespace=error proposal/proposed.patch
           git apply --whitespace=error proposal/proposed.patch
           git add -A -f
+          git diff --cached --name-only --no-renames -z | python3 rebase-agent/engine/verify_repair_policy.py
           git commit -m "fix: apply reviewed PR repair proposal"
           git fetch --no-tags origin "refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
           test "$(git rev-parse "refs/remotes/origin/$BASE_BRANCH")" = "$BASE_SHA"
@@ -224,9 +230,11 @@ jobs:
           git diff --name-only --no-renames -z "$BASE_SHA...HEAD" > final-files.txt
           git rev-parse HEAD > prepared-sha.txt
           git rev-parse "HEAD^{tree}" > prepared-tree.txt
+          sha256sum final.diff | cut -d ' ' -f 1 > final-diff.sha256
           git bundle create prepared.bundle HEAD
           echo "result_sha=$(cat prepared-sha.txt)" >> "$GITHUB_OUTPUT"
           echo "result_tree=$(cat prepared-tree.txt)" >> "$GITHUB_OUTPUT"
+          echo "diff_sha256=$(cat final-diff.sha256)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: prepared-integration
@@ -234,6 +242,7 @@ jobs:
             prepared.bundle
             prepared-sha.txt
             prepared-tree.txt
+            final-diff.sha256
             prepared-diff-stat.txt
             final-source.tar
             final.diff
@@ -266,6 +275,30 @@ jobs:
           git -C source config user.email "repair-agent@users.noreply.github.com"
           git -C source add -A
           git -C source commit -qm "Final candidate snapshot"
+      - name: Bind environment approval to the exact final diff
+        env:
+          PR_NUMBER: ${{ inputs.pull_request }}
+          OPERATION: ${{ needs.authorize.outputs.operation }}
+          EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
+          EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
+          RESULT_SHA: ${{ needs.prepare.outputs.result_sha }}
+          EXPECTED_DIFF_SHA256: ${{ needs.prepare.outputs.diff_sha256 }}
+        run: |
+          set -euo pipefail
+          actual_diff_sha256="$(sha256sum input/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "$EXPECTED_DIFF_SHA256"
+          test "$(cat input/final-diff.sha256)" = "$EXPECTED_DIFF_SHA256"
+          {
+            echo "## PR repair write approval"
+            echo "Review the exact final.diff in the prepared-integration artifact before approving the pr-repair-write environment deployment."
+            echo
+            echo "- Pull request: #$PR_NUMBER"
+            echo "- Operation: $OPERATION"
+            echo "- Approved starting head: $EXPECTED_HEAD"
+            echo "- Approved base: $EXPECTED_BASE"
+            echo "- Candidate result: $RESULT_SHA"
+            echo "- Final diff SHA-256: $actual_diff_sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Review the complete final diff without allowing edits
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -343,6 +376,9 @@ jobs:
             "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
           test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$EXPECTED_HEAD"
           test "$(git rev-parse refs/remotes/origin/approved-base)" = "$EXPECTED_BASE"
+          actual_diff_sha256="$(sha256sum prepared/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "${{ needs.prepare.outputs.diff_sha256 }}"
+          test "$(cat prepared/final-diff.sha256)" = "$actual_diff_sha256"
           git bundle verify prepared/prepared.bundle
           git fetch prepared/prepared.bundle HEAD:refs/repair/prepared
           test "$(git rev-parse refs/repair/prepared)" = "$RESULT_SHA"
