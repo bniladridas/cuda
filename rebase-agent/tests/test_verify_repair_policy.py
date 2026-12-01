@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "pr-repair.yml"
 MATCH = re.search(
-    r"python3 - staged-files\\.bin <<'PY'\\n(.*?)\\n          PY",
+    r"python3 - staged-files\.bin <<'PY'\n(.*?)\n          PY",
     WORKFLOW.read_text(encoding="utf-8"),
     re.DOTALL,
 )
@@ -22,7 +22,7 @@ POLICY_SOURCE = MATCH.group(1)
 
 def run_policy(paths):
     with tempfile.NamedTemporaryFile() as changed_paths:
-        changed_paths.write(b"\\0".join(path.encode("utf-8") for path in paths) + b"\\0")
+        changed_paths.write(b"\0".join(path.encode("utf-8") for path in paths) + b"\0")
         changed_paths.flush()
         return subprocess.run(
             [sys.executable, "-c", POLICY_SOURCE, changed_paths.name],
@@ -74,7 +74,7 @@ class RepairPolicyTests(unittest.TestCase):
                 self.assertNotEqual(run_policy([path]).returncode, 0)
 
     def test_rejects_unsafe_path_spellings(self):
-        for path in ("../outside.py", "/absolute.py", "src\\\\escape.py"):
+        for path in ("../outside.py", "/absolute.py", "src\\escape.py"):
             with self.subTest(path=path):
                 self.assertNotEqual(run_policy([path]).returncode, 0)
 
