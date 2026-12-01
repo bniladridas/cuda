@@ -211,7 +211,55 @@ jobs:
           git apply --check --whitespace=error proposal/proposed.patch
           git apply --whitespace=error proposal/proposed.patch
           git add -A -f
-          git diff --cached --name-only --no-renames -z | python3 rebase-agent/engine/verify_repair_policy.py
+          git diff --cached --name-only --no-renames -z > staged-files.bin
+          python3 - staged-files.bin <<'PY'
+          import sys
+          from pathlib import PurePosixPath
+
+          protected_prefixes = (
+              ".github/", ".circleci/", ".buildkite/", ".husky/",
+              ".devcontainer/", ".gitlab/", ".teamcity/", "ci/", "hooks/",
+              "scripts/", "deploy/", "infra/", "rebase-agent/",
+          )
+          protected_names = {
+              ".gitattributes", ".gitignore", ".gitmodules", ".pre-commit-config.yaml",
+              "azure-pipelines.yml", "build.gradle", "build.gradle.kts", "cargo.toml",
+              "cargo.lock", "cmakelists.txt", "codeowners", "composer.json",
+              "composer.lock", "dockerfile", "gemfile", "gemfile.lock", "go.mod",
+              "go.sum", "gradle.lockfile", "makefile", "package.json",
+              "package-lock.json", "pipfile", "pipfile.lock", "poetry.lock",
+              "pom.xml", "pyproject.toml", "requirements.txt", "requirements-dev.txt",
+              "setup.cfg", "setup.py", "taskfile.yml", "uv.lock", "yarn.lock",
+              "pnpm-lock.yaml",
+          }
+
+          with open(sys.argv[1], "rb") as stream:
+              raw_paths = stream.read()
+          if not raw_paths:
+              raise SystemExit("repair policy: no changed paths supplied")
+          paths = [item.decode("utf-8", errors="strict") for item in raw_paths.split(b"\\0") if item]
+          for path in paths:
+              if not path or path.startswith("/") or "\\\\" in path:
+                  raise SystemExit("repair policy: unsafe changed path")
+              parts = PurePosixPath(path).parts
+              if ".." in parts:
+                  raise SystemExit("repair policy: unsafe changed path")
+              normalized = path.lower()
+              name = parts[-1].lower()
+              protected = (
+                  any(
+                      normalized.startswith(prefix) or ("/" + prefix) in normalized
+                      for prefix in protected_prefixes
+                  )
+                  or name in protected_names
+                  or (name.startswith("requirements") and name.endswith(".txt"))
+                  or name.endswith((".yaml", ".yml", ".sh", ".bash", ".ps1", ".bat", ".cmd", ".lock"))
+                  or name.startswith("dockerfile")
+              )
+              if protected:
+                  raise SystemExit("repair policy: model-generated patch modifies protected path: " + repr(path))
+          PY
+          rm staged-files.bin
           git commit -m "fix: apply reviewed PR repair proposal"
           git fetch --no-tags origin "refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
           test "$(git rev-parse "refs/remotes/origin/$BASE_BRANCH")" = "$BASE_SHA"
