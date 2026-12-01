@@ -177,7 +177,7 @@ def load_version_evidence(repository: str, root: Path, *, runner=subprocess.run)
     except (OSError, UnicodeError) as exc:
         declared_details = f"project version unavailable: cannot read CMakeLists.txt: {exc}"
     else:
-        match = re.search(r"(?is)\\bproject\\s*\\(\\s*[^)]*?\\bVERSION\\s+([^\\s)]+)", cmake_content)
+        match = re.search(r"(?is)\bproject\s*\(\s*[^)]*?\bVERSION\s+([^\s)]+)", cmake_content)
         if match:
             declared_version = match.group(1).strip('"')
             declared_details = f"declared version read from {cmake_file.name}"

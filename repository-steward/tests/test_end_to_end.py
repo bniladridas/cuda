@@ -72,7 +72,7 @@ class StewardEndToEndTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             (Path(temporary) / "CMakeLists.txt").write_text(
-                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\n", encoding="utf-8"
             )
             with (
                 patch("engine.github_snapshot.load_repository_files", return_value={"README.md": "# Example\n"}),

@@ -37,7 +37,7 @@ text
     def test_version_evidence_uses_cmake_version_and_latest_published_release(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "CMakeLists.txt").write_text(
-                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\n", encoding="utf-8"
             )
             payload = {
                 "tag_name": "v0.1.0",
