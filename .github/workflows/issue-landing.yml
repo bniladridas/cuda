@@ -1,4 +1,5 @@
 name: Issue Landing
+run-name: "Issue Landing #${{ inputs['issue-number'] || github.event.pull_request.number || 'linked issues' }}"
 
 # pull_request_target loads this workflow from the base branch. Both jobs that
 # execute repository code check out the default branch explicitly.
@@ -20,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: issue-landing-${{ github.event.pull_request.number || inputs.issue-number || github.run_id }}
+  group: issue-landing-${{ github.event.pull_request.number || inputs['issue-number'] || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -51,7 +52,7 @@ jobs:
       - name: Generate the read-only landing report
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue-number }}
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -61,6 +62,31 @@ jobs:
             python3 issue-landing/engine/landing.py report \
               --repo "$GITHUB_REPOSITORY" --pull-request-number "$PR_NUMBER" --output-dir reports
           fi
+
+      - name: Verify the requested dispatch target
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          test -f "reports/issue-$ISSUE_NUMBER.json"
+          test -f "reports/issue-$ISSUE_NUMBER.md"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          expected = int(os.environ["ISSUE_NUMBER"])
+          reports = sorted(Path("reports").glob("issue-*.json"))
+          if [path.name for path in reports] != [f"issue-{expected}.json"]:
+              raise SystemExit(f"expected only issue-{expected}.json, found {[path.name for path in reports]}")
+          report = json.loads(reports[0].read_text(encoding="utf-8"))
+          if report.get("repo") != os.environ["GITHUB_REPOSITORY"]:
+              raise SystemExit("report repository does not match the workflow repository")
+          if report.get("issue", {}).get("number") != expected:
+              raise SystemExit("report issue number does not match the requested issue")
+          PY
 
       - uses: actions/upload-artifact@v7
         with:
@@ -84,17 +110,38 @@ jobs:
       - name: Post auditable reports
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
         run: |
           set -euo pipefail
-          found=0
-          for report in reports/issue-*.md; do
-            [[ -f "$report" ]] || continue
-            issue_number="$(basename "$report" .md | sed 's/^issue-//')"
-            gh issue comment "$issue_number" --repo "$GITHUB_REPOSITORY" --body-file "$report"
-            found=1
-          done
-          if [[ "$found" == "0" && -f reports/NO_LINKED_ISSUES.md ]]; then
-            cat reports/NO_LINKED_ISSUES.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+            test -f "reports/issue-$ISSUE_NUMBER.json"
+            test -f "reports/issue-$ISSUE_NUMBER.md"
+            python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          expected = int(os.environ["ISSUE_NUMBER"])
+          reports = sorted(Path("reports").glob("issue-*.json"))
+          if [path.name for path in reports] != [f"issue-{expected}.json"]:
+              raise SystemExit("downloaded report set does not match the requested issue")
+          report = json.loads(reports[0].read_text(encoding="utf-8"))
+          if report.get("repo") != os.environ["GITHUB_REPOSITORY"] or report.get("issue", {}).get("number") != expected:
+              raise SystemExit("downloaded report identity does not match the requested target")
+          PY
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "reports/issue-$ISSUE_NUMBER.md"
+          else
+            found=0
+            for report in reports/issue-*.md; do
+              [[ -f "$report" ]] || continue
+              issue_number="$(basename "$report" .md | sed 's/^issue-//')"
+              gh issue comment "$issue_number" --repo "$GITHUB_REPOSITORY" --body-file "$report"
+              found=1
+            done
+            if [[ "$found" == "0" && -f reports/NO_LINKED_ISSUES.md ]]; then
+              cat reports/NO_LINKED_ISSUES.md >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
   close:
@@ -102,7 +149,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch'
       && vars.ISSUE_LANDING_CLOSE_ENABLED == 'true'
-      && inputs.approved-report-digest != ''
+      && inputs['approved-report-digest'] != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
@@ -130,8 +177,8 @@ jobs:
       - name: Revalidate the approved report and close the exact issue
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue-number }}
-          APPROVED_DIGEST: ${{ inputs.approved-report-digest }}
+          ISSUE_NUMBER: ${{ inputs['issue-number'] }}
+          APPROVED_DIGEST: ${{ inputs['approved-report-digest'] }}
         run: |
           python3 issue-landing/engine/landing.py close \
             --repo "$GITHUB_REPOSITORY" \
