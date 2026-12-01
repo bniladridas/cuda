@@ -7,10 +7,12 @@ from pathlib import PurePosixPath
 
 PROTECTED_PREFIXES = (
     ".github/", ".circleci/", ".buildkite/", ".husky/",
-    ".devcontainer/", "hooks/", "scripts/", "deploy/", "infra/",
+    ".devcontainer/", ".gitlab/", ".teamcity/", "ci/", "hooks/",
+    "scripts/", "deploy/", "infra/", "rebase-agent/",
 )
 PROTECTED_NAMES = {
-    ".gitmodules", ".pre-commit-config.yaml", "azure-pipelines.yml",
+    ".gitattributes", ".gitignore", ".gitmodules", ".pre-commit-config.yaml",
+    "azure-pipelines.yml",
     "build.gradle", "build.gradle.kts", "cargo.toml", "cargo.lock",
     "cmakelists.txt", "codeowners", "composer.json", "composer.lock",
     "dockerfile", "gemfile", "gemfile.lock", "go.mod", "go.sum",
