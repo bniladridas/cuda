@@ -72,7 +72,7 @@ class PRReviewTests(unittest.TestCase):
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
             patch.object(pr_review.urllib.request, "urlopen", side_effect=error),
         ):
-            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429 \(Too Many Requests\)"):
+            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
                 pr_review.ask_model(data)
 
     def test_missing_provider_key_fails_without_fallback(self):

@@ -137,7 +137,7 @@ def ask_model(data):
         raw = result["choices"][0]["message"]["content"]
         answer = json.loads(raw)
     except urllib.error.HTTPError as exc:
-        raise ReviewError(f"OpenRouter request failed with HTTP {exc.code} ({exc.reason})") from exc
+        raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:
         raise ReviewError(f"OpenRouter connection failed: {exc.reason}") from exc
     except (KeyError, IndexError, TypeError, ValueError, UnicodeDecodeError) as exc:

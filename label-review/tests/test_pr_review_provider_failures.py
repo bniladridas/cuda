@@ -34,10 +34,11 @@ class ProviderFailureTests(unittest.TestCase):
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
             patch.object(pr_review.urllib.request, "urlopen", side_effect=error),
         ):
-            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 503 \(provider unavailable\)") as raised:
+            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 503") as raised:
                 pr_review.ask_model(self.data)
 
         self.assertNotIn("test-secret", str(raised.exception))
+        self.assertNotIn("provider unavailable", str(raised.exception))
         self.assertNotIn("provider unavailable", str(raised.exception))
 
     def test_invalid_json_response_fails_closed(self):
