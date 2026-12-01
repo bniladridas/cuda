@@ -191,7 +191,7 @@ jobs:
         with:
           name: repair-proposal
           path: proposal
-      - name: Apply proposed patch, integrate, and validate without secrets
+      - name: Apply proposed patch and integrate without executing PR code
         id: prepare
         env:
           BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
@@ -217,19 +217,6 @@ jobs:
             echo "unsupported operation" >&2
             exit 1
           fi
-          python3 -m pip install --disable-pip-version-check --quiet -r requirements-dev.txt
-          ruff check .
-          ruff format --check .
-          python3 -m unittest discover -s rebase-agent/tests
-          python3 -m unittest discover -s label-review/tests
-          python3 -m unittest discover -s issue-landing/tests
-          python3 -m unittest discover -s pr-confidence/tests
-          python3 -m unittest discover -s pr-scope-guard/tests
-          python3 -m unittest discover -s format-repair/tests
-          if [ -d benchmarks/tests ]; then python3 -m unittest discover -s benchmarks/tests; fi
-          cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_CUDAToolkit=ON
-          cmake --build build-cpu -j"$(nproc)"
-          ctest --test-dir build-cpu --output-on-failure
           git diff --check "$BASE_SHA"...HEAD
           git diff --stat "$BASE_SHA"...HEAD > prepared-diff-stat.txt
           git archive --format=tar HEAD > final-source.tar
@@ -237,7 +224,6 @@ jobs:
           git diff --name-only --no-renames -z "$BASE_SHA...HEAD" > final-files.txt
           git rev-parse HEAD > prepared-sha.txt
           git rev-parse "HEAD^{tree}" > prepared-tree.txt
-          python3 rebase-agent/engine/write_validation_report.py validation.json
           git bundle create prepared.bundle HEAD
           echo "result_sha=$(cat prepared-sha.txt)" >> "$GITHUB_OUTPUT"
           echo "result_tree=$(cat prepared-tree.txt)" >> "$GITHUB_OUTPUT"
@@ -248,7 +234,6 @@ jobs:
             prepared.bundle
             prepared-sha.txt
             prepared-tree.txt
-            validation.json
             prepared-diff-stat.txt
             final-source.tar
             final.diff
