@@ -1,21 +1,43 @@
-"""Tests for the deterministic PR repair path policy."""
+"""Tests for the deterministic PR repair path policy embedded in the trusted workflow."""
 
-import importlib.util
+import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 
-ENGINE = Path(__file__).resolve().parents[1] / "engine"
-SPEC = importlib.util.spec_from_file_location("verify_repair_policy", ENGINE / "verify_repair_policy.py")
-POLICY = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(POLICY)
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "pr-repair.yml"
+MATCH = re.search(
+    r"python3 - staged-files\\.bin <<'PY'\\n(.*?)\\n          PY",
+    WORKFLOW.read_text(encoding="utf-8"),
+    re.DOTALL,
+)
+if MATCH is None:
+    raise RuntimeError("trusted workflow path-policy block was not found")
+POLICY_SOURCE = MATCH.group(1)
+
+
+def run_policy(paths):
+    with tempfile.NamedTemporaryFile() as changed_paths:
+        changed_paths.write(b"\\0".join(path.encode("utf-8") for path in paths) + b"\\0")
+        changed_paths.flush()
+        return subprocess.run(
+            [sys.executable, "-c", POLICY_SOURCE, changed_paths.name],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
 
 class RepairPolicyTests(unittest.TestCase):
     def test_allows_ordinary_source_changes(self):
-        POLICY.validate_paths(["src/kernel.cu", "tests/test_kernel.py", "README.md"])
+        result = run_policy(["src/kernel.cu", "tests/test_kernel.py", "README.md"])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_rejects_workflow_and_nested_ci_paths(self):
+    def test_rejects_workflow_ci_and_repair_automation_paths(self):
         paths = (
             ".github/workflows/pr-repair.yml",
             "src/.github/actions/build.yml",
@@ -24,8 +46,8 @@ class RepairPolicyTests(unittest.TestCase):
             "ci/run-tests.py",
         )
         for path in paths:
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                POLICY.validate_paths([path])
+            with self.subTest(path=path):
+                self.assertNotEqual(run_policy([path]).returncode, 0)
 
     def test_rejects_dependency_and_build_manifests(self):
         paths = (
@@ -34,10 +56,11 @@ class RepairPolicyTests(unittest.TestCase):
             "Cargo.lock",
             "src/package.json",
             "CMakeLists.txt",
+            ".gitignore",
         )
         for path in paths:
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                POLICY.validate_paths([path])
+            with self.subTest(path=path):
+                self.assertNotEqual(run_policy([path]).returncode, 0)
 
     def test_rejects_script_and_deployment_directories(self):
         paths = (
@@ -47,14 +70,13 @@ class RepairPolicyTests(unittest.TestCase):
             "hooks/pre-commit",
         )
         for path in paths:
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                POLICY.validate_paths([path])
+            with self.subTest(path=path):
+                self.assertNotEqual(run_policy([path]).returncode, 0)
 
     def test_rejects_unsafe_path_spellings(self):
-        paths = ("../outside.py", "/absolute.py", "src\\\\escape.py")
-        for path in paths:
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                POLICY.validate_paths([path])
+        for path in ("../outside.py", "/absolute.py", "src\\\\escape.py"):
+            with self.subTest(path=path):
+                self.assertNotEqual(run_policy([path]).returncode, 0)
 
 
 if __name__ == "__main__":
