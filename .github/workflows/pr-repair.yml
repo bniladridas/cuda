@@ -237,9 +237,9 @@ jobs:
               raw_paths = stream.read()
           if not raw_paths:
               raise SystemExit("repair policy: no changed paths supplied")
-          paths = [item.decode("utf-8", errors="strict") for item in raw_paths.split(b"\\0") if item]
+          paths = [item.decode("utf-8", errors="strict") for item in raw_paths.split(b"\0") if item]
           for path in paths:
-              if not path or path.startswith("/") or "\\\\" in path:
+              if not path or path.startswith("/") or "\\" in path:
                   raise SystemExit("repair policy: unsafe changed path")
               parts = PurePosixPath(path).parts
               if ".." in parts:
