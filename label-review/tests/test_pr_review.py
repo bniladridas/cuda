@@ -243,7 +243,7 @@ class PRReviewTests(unittest.TestCase):
         self.assertIn("sha256sum pr-proposal.json", workflow)
         self.assertIn("EXPECTED_PROPOSAL_HASH", workflow)
         self.assertIn("actions/upload-artifact@v7", workflow)
-        self.assertIn("actions/download-artifact@v7", workflow)
+        self.assertIn("actions/download-artifact@v8", workflow)
         self.assertIn("pr_review.py verify --pr", workflow)
         self.assertIn("comment_id: ${{ steps.post.outputs.comment_id }}", workflow)
         self.assertIn("<!-- cuda-pr-label-review-proposal -->", workflow)
