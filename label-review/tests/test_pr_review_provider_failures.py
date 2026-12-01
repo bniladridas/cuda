@@ -1,0 +1,81 @@
+import json
+import os
+import sys
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "label-review" / "engine"))
+import pr_review
+
+
+class ProviderFailureTests(unittest.TestCase):
+    def setUp(self):
+        self.data = {
+            "known_labels": ["bug"],
+            "milestones": [{"number": 4, "title": "Current"}],
+            "title": "Example change",
+            "body": "A representative pull request.",
+            "files": [{"filename": "src/example.py"}],
+            "diff": "diff --git a/src/example.py b/src/example.py\n+return True",
+        }
+
+    def test_http_error_fails_closed_without_exposing_response_details(self):
+        error = urllib.error.HTTPError(
+            pr_review.URL,
+            503,
+            "provider unavailable",
+            hdrs=None,
+            fp=None,
+        )
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
+            patch.object(pr_review.urllib.request, "urlopen", side_effect=error),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "HTTPError") as raised:
+                pr_review.ask_model(self.data)
+
+        self.assertNotIn("test-secret", str(raised.exception))
+        self.assertNotIn("provider unavailable", str(raised.exception))
+
+    def test_invalid_json_response_fails_closed(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b"not-json"
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "JSONDecodeError"):
+                pr_review.ask_model(self.data)
+
+    def test_missing_model_response_fields_fail_closed(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"choices": []}).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "IndexError"):
+                pr_review.ask_model(self.data)
+
+
+if __name__ == "__main__":
+    unittest.main()
