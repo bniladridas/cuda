@@ -30,18 +30,20 @@ missing or the provider fails, the proposal job fails closed.
   and milestones returned by the live open-milestones API.
 - Evidence must name a changed file and quote text present in the actual diff.
   Empty, oversized, unavailable or malformed diffs fail closed.
-- No workflow artifact crosses job boundaries. The proposal job exports only
-  a SHA-256 digest as a job output. The comment and protected apply jobs each
-  rebuild the proposal from the live PR and require an exact digest match.
-  A mismatch aborts. The apply command then fetches the PR again and verifies
-  its title, body, base/head SHAs, file list, full diff, labels and milestone
-  before writing.
+- The proposal job uploads a short-lived artifact containing the proposal
+  and its comment. The comment job downloads it, verifies it against the live
+  PR, and rebuilds it only if the original proposal is stale. It then uploads
+  the verified proposal for the protected apply job. The apply job checks the
+  artifact digest and fetches the PR again, verifying its title, body,
+  base/head SHAs, file list, full diff, labels and milestone before writing.
 - Applying only adds labels and optionally sets a milestone. Existing labels
   are preserved. The reviewer never removes labels, closes or merges a PR,
   assigns people, changes branches or publishes releases.
 
-The proposal job is enabled only after the repository variable is set.
-Existing issue review continues through label-review.yml unchanged.
+The proposal job is gated by PR_LABEL_REVIEW_ENABLED=true. When it is unset
+or false, the proposal, comment and apply jobs are all skipped, including for
+manual dispatch. PR_LABEL_REVIEW_APPLY=true controls only the final protected
+write job. Existing issue review continues through label-review.yml unchanged.
 
 ## Local tests
 
