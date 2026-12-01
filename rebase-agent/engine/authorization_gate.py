@@ -69,6 +69,17 @@ def main():
         expected_ref = "refs/heads/" + default_branch
         if os.environ.get("GITHUB_REF") != expected_ref:
             raise GateError("workflow_dispatch must run from the trusted default branch")
+        environment = api("/repos/" + repository + "/environments/pr-repair-write", token)
+        if not environment or environment.get("can_admins_bypass") is not False:
+            raise GateError("pr-repair-write must disable administrator bypass")
+        protection_rules = environment.get("protection_rules", [])
+        if not any(
+            rule.get("type") == "required_reviewers"
+            and rule.get("reviewers")
+            and rule.get("prevent_self_review") is True
+            for rule in protection_rules
+        ):
+            raise GateError("pr-repair-write must require a reviewer and prevent self-approval")
         pr = api("/repos/" + repository + "/pulls/%d" % number, token)
         if not pr:
             raise GateError("pull request not found")

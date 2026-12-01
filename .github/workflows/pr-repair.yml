@@ -41,6 +41,10 @@ jobs:
   authorize:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     outputs:
       branch: ${{ steps.gate.outputs.branch }}
       base_branch: ${{ steps.gate.outputs.base_branch }}
@@ -181,6 +185,7 @@ jobs:
     outputs:
       result_sha: ${{ steps.prepare.outputs.result_sha }}
       result_tree: ${{ steps.prepare.outputs.result_tree }}
+      diff_sha256: ${{ steps.prepare.outputs.diff_sha256 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -191,7 +196,7 @@ jobs:
         with:
           name: repair-proposal
           path: proposal
-      - name: Apply proposed patch, integrate, and validate without secrets
+      - name: Apply proposed patch and integrate without executing PR code
         id: prepare
         env:
           BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
@@ -206,6 +211,55 @@ jobs:
           git apply --check --whitespace=error proposal/proposed.patch
           git apply --whitespace=error proposal/proposed.patch
           git add -A -f
+          git diff --cached --name-only --no-renames -z > staged-files.bin
+          python3 - staged-files.bin <<'PY'
+          import sys
+          from pathlib import PurePosixPath
+
+          protected_prefixes = (
+              ".github/", ".circleci/", ".buildkite/", ".husky/",
+              ".devcontainer/", ".gitlab/", ".teamcity/", "ci/", "hooks/",
+              "scripts/", "deploy/", "infra/", "rebase-agent/",
+          )
+          protected_names = {
+              ".gitattributes", ".gitignore", ".gitmodules", ".pre-commit-config.yaml",
+              "azure-pipelines.yml", "build.gradle", "build.gradle.kts", "cargo.toml",
+              "cargo.lock", "cmakelists.txt", "codeowners", "composer.json",
+              "composer.lock", "dockerfile", "gemfile", "gemfile.lock", "go.mod",
+              "go.sum", "gradle.lockfile", "makefile", "package.json",
+              "package-lock.json", "pipfile", "pipfile.lock", "poetry.lock",
+              "pom.xml", "pyproject.toml", "requirements.txt", "requirements-dev.txt",
+              "setup.cfg", "setup.py", "taskfile.yml", "uv.lock", "yarn.lock",
+              "pnpm-lock.yaml",
+          }
+
+          with open(sys.argv[1], "rb") as stream:
+              raw_paths = stream.read()
+          if not raw_paths:
+              raise SystemExit("repair policy: no changed paths supplied")
+          paths = [item.decode("utf-8", errors="strict") for item in raw_paths.split(b"\0") if item]
+          for path in paths:
+              if not path or path.startswith("/") or "\\" in path:
+                  raise SystemExit("repair policy: unsafe changed path")
+              parts = PurePosixPath(path).parts
+              if ".." in parts:
+                  raise SystemExit("repair policy: unsafe changed path")
+              normalized = path.lower()
+              name = parts[-1].lower()
+              protected = (
+                  any(
+                      normalized.startswith(prefix) or ("/" + prefix) in normalized
+                      for prefix in protected_prefixes
+                  )
+                  or name in protected_names
+                  or (name.startswith("requirements") and name.endswith(".txt"))
+                  or name.endswith((".yaml", ".yml", ".sh", ".bash", ".ps1", ".bat", ".cmd", ".lock"))
+                  or name.startswith("dockerfile")
+              )
+              if protected:
+                  raise SystemExit("repair policy: model-generated patch modifies protected path: " + repr(path))
+          PY
+          rm staged-files.bin
           git commit -m "fix: apply reviewed PR repair proposal"
           git fetch --no-tags origin "refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
           test "$(git rev-parse "refs/remotes/origin/$BASE_BRANCH")" = "$BASE_SHA"
@@ -217,19 +271,6 @@ jobs:
             echo "unsupported operation" >&2
             exit 1
           fi
-          python3 -m pip install --disable-pip-version-check --quiet -r requirements-dev.txt
-          ruff check .
-          ruff format --check .
-          python3 -m unittest discover -s rebase-agent/tests
-          python3 -m unittest discover -s label-review/tests
-          python3 -m unittest discover -s issue-landing/tests
-          python3 -m unittest discover -s pr-confidence/tests
-          python3 -m unittest discover -s pr-scope-guard/tests
-          python3 -m unittest discover -s format-repair/tests
-          if [ -d benchmarks/tests ]; then python3 -m unittest discover -s benchmarks/tests; fi
-          cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_CUDAToolkit=ON
-          cmake --build build-cpu -j"$(nproc)"
-          ctest --test-dir build-cpu --output-on-failure
           git diff --check "$BASE_SHA"...HEAD
           git diff --stat "$BASE_SHA"...HEAD > prepared-diff-stat.txt
           git archive --format=tar HEAD > final-source.tar
@@ -237,10 +278,13 @@ jobs:
           git diff --name-only --no-renames -z "$BASE_SHA...HEAD" > final-files.txt
           git rev-parse HEAD > prepared-sha.txt
           git rev-parse "HEAD^{tree}" > prepared-tree.txt
-          python3 rebase-agent/engine/write_validation_report.py validation.json
+          sha256sum final.diff | cut -d ' ' -f 1 > final-diff.sha256
           git bundle create prepared.bundle HEAD
-          echo "result_sha=$(cat prepared-sha.txt)" >> "$GITHUB_OUTPUT"
-          echo "result_tree=$(cat prepared-tree.txt)" >> "$GITHUB_OUTPUT"
+          {
+            echo "result_sha=$(cat prepared-sha.txt)"
+            echo "result_tree=$(cat prepared-tree.txt)"
+            echo "diff_sha256=$(cat final-diff.sha256)"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: prepared-integration
@@ -248,7 +292,7 @@ jobs:
             prepared.bundle
             prepared-sha.txt
             prepared-tree.txt
-            validation.json
+            final-diff.sha256
             prepared-diff-stat.txt
             final-source.tar
             final.diff
@@ -281,6 +325,31 @@ jobs:
           git -C source config user.email "repair-agent@users.noreply.github.com"
           git -C source add -A
           git -C source commit -qm "Final candidate snapshot"
+      - name: Bind environment approval to the exact final diff
+        env:
+          PR_NUMBER: ${{ inputs.pull_request }}
+          OPERATION: ${{ needs.authorize.outputs.operation }}
+          EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
+          EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
+          RESULT_SHA: ${{ needs.prepare.outputs.result_sha }}
+          EXPECTED_DIFF_SHA256: ${{ needs.prepare.outputs.diff_sha256 }}
+        run: |
+          set -euo pipefail
+          actual_diff_sha256="$(sha256sum input/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "$EXPECTED_DIFF_SHA256"
+          test "$(cat input/final-diff.sha256)" = "$EXPECTED_DIFF_SHA256"
+          {
+            echo "## PR repair write approval"
+            echo "Review the exact final.diff in the prepared-integration artifact before approving"
+            echo "the pr-repair-write environment deployment."
+            echo
+            echo "- Pull request: #$PR_NUMBER"
+            echo "- Operation: $OPERATION"
+            echo "- Approved starting head: $EXPECTED_HEAD"
+            echo "- Approved base: $EXPECTED_BASE"
+            echo "- Candidate result: $RESULT_SHA"
+            echo "- Final diff SHA-256: $actual_diff_sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Review the complete final diff without allowing edits
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -358,6 +427,9 @@ jobs:
             "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
           test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$EXPECTED_HEAD"
           test "$(git rev-parse refs/remotes/origin/approved-base)" = "$EXPECTED_BASE"
+          actual_diff_sha256="$(sha256sum prepared/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "${{ needs.prepare.outputs.diff_sha256 }}"
+          test "$(cat prepared/final-diff.sha256)" = "$actual_diff_sha256"
           git bundle verify prepared/prepared.bundle
           git fetch prepared/prepared.bundle HEAD:refs/repair/prepared
           test "$(git rev-parse refs/repair/prepared)" = "$RESULT_SHA"
