@@ -57,15 +57,6 @@ def main():
             raise GateError(
                 "the protected pr-repair-write environment must be configured and confirmed by a repository admin"
             )
-        environment = api("/repos/" + repository + "/environments/pr-repair-write", token)
-        protection_rules = environment.get("protection_rules", []) if environment else []
-        if not any(
-            rule.get("type") == "required_reviewers" and rule.get("reviewers")
-            for rule in protection_rules
-        ):
-            raise GateError(
-                "pr-repair-write must have at least one required environment reviewer configured"
-            )
         if not SHA.fullmatch(expected_head) or not SHA.fullmatch(expected_base):
             raise GateError("both approved SHAs must be full 40-character commit SHAs")
         expected_phrase = "UPDATE %d %s %s %s" % (number, expected_head, expected_base, operation)
@@ -78,6 +69,15 @@ def main():
         expected_ref = "refs/heads/" + default_branch
         if os.environ.get("GITHUB_REF") != expected_ref:
             raise GateError("workflow_dispatch must run from the trusted default branch")
+        environment = api("/repos/" + repository + "/environments/pr-repair-write", token)
+        protection_rules = environment.get("protection_rules", []) if environment else []
+        if not any(
+            rule.get("type") == "required_reviewers" and rule.get("reviewers")
+            for rule in protection_rules
+        ):
+            raise GateError(
+                "pr-repair-write must have at least one required environment reviewer configured"
+            )
         pr = api("/repos/" + repository + "/pulls/%d" % number, token)
         if not pr:
             raise GateError("pull request not found")
