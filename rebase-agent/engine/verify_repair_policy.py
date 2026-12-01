@@ -29,7 +29,10 @@ def is_protected(path):
         return True
     normalized = path.lower()
     name = parts[-1].lower()
-    if any(normalized.startswith(prefix) or ("/" + prefix) in normalized for prefix in PROTECTED_PREFIXES):
+    if any(
+        normalized.startswith(prefix) or ("/" + prefix) in normalized
+        for prefix in PROTECTED_PREFIXES
+    ):
         return True
     if name in PROTECTED_NAMES:
         return True
@@ -45,7 +48,10 @@ def is_protected(path):
 def validate_paths(paths):
     rejected = [path for path in paths if is_protected(path)]
     if rejected:
-        raise ValueError("model-generated patch modifies protected paths: " + ", ".join(repr(p) for p in rejected))
+        raise ValueError(
+            "model-generated patch modifies protected paths: "
+            + ", ".join(repr(path) for path in rejected)
+        )
 
 
 def main():
