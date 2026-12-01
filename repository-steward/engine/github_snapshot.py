@@ -191,16 +191,17 @@ def load_version_evidence(repository: str, root: Path, *, runner=subprocess.run)
         release = run_gh(f"repos/{repository}/releases/latest", runner=runner)
     except SnapshotError as exc:
         release_details = f"published release version unavailable: {exc}"
-    elif not isinstance(release, dict):
-        release_details = "published release version unavailable: latest release response was not an object"
     else:
-        tag = release.get("tag_name")
-        if isinstance(tag, str) and tag.strip() and not release.get("draft") and not release.get("prerelease"):
-            release_version = tag.strip()
-            release_url = release.get("html_url") or ""
-            release_details = "version read from the latest published GitHub release"
+        if not isinstance(release, dict):
+            release_details = "published release version unavailable: latest release response was not an object"
         else:
-            release_details = "published release version unavailable: latest release response had no usable published tag"
+            tag = release.get("tag_name")
+            if isinstance(tag, str) and tag.strip() and not release.get("draft") and not release.get("prerelease"):
+                release_version = tag.strip()
+                release_url = release.get("html_url") or ""
+                release_details = "version read from the latest published GitHub release"
+            else:
+                release_details = "published release version unavailable: latest release response had no usable published tag"
 
     return {
         "declared_version": declared_version,
