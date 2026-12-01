@@ -42,7 +42,7 @@ class AuthorizationGateTests(unittest.TestCase):
                         "reviewers": [{"type": "User", "id": 1}],
                         "prevent_self_review": True,
                     }
-                ]
+                ],
             },
             "/repos/owner/repo/pulls/12": {
                 "state": "open",
