@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -17,7 +18,7 @@ MATCH = re.search(
 )
 if MATCH is None:
     raise RuntimeError("trusted workflow path-policy block was not found")
-POLICY_SOURCE = MATCH.group(1)
+POLICY_SOURCE = textwrap.dedent(MATCH.group(1))
 
 
 def run_policy(paths):
