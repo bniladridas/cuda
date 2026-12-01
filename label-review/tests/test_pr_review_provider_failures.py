@@ -39,7 +39,6 @@ class ProviderFailureTests(unittest.TestCase):
 
         self.assertNotIn("test-secret", str(raised.exception))
         self.assertNotIn("provider unavailable", str(raised.exception))
-        self.assertNotIn("provider unavailable", str(raised.exception))
 
     def test_invalid_json_response_fails_closed(self):
         class FakeResponse:
