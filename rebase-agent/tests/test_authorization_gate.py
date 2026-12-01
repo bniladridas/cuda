@@ -63,9 +63,7 @@ class AuthorizationGateTests(unittest.TestCase):
         }
 
     def test_rejects_environment_without_required_reviewers(self):
-        self.api_responses["/repos/owner/repo/environments/pr-repair-write"] = {
-            "protection_rules": []
-        }
+        self.api_responses["/repos/owner/repo/environments/pr-repair-write"] = {"protection_rules": []}
         with patch.dict(os.environ, self.environment, clear=True):
             with patch.object(GATE, "api", side_effect=self.api_responses.get):
                 stderr = io.StringIO()
