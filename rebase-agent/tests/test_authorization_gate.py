@@ -35,6 +35,7 @@ class AuthorizationGateTests(unittest.TestCase):
         self.api_responses = {
             "/repos/owner/repo": {"default_branch": "main"},
             "/repos/owner/repo/environments/pr-repair-write": {
+                "can_admins_bypass": False,
                 "protection_rules": [
                     {
                         "type": "required_reviewers",
@@ -72,6 +73,17 @@ class AuthorizationGateTests(unittest.TestCase):
                         GATE.main()
         self.assertEqual(raised.exception.code, 1)
         self.assertIn("must require a reviewer", stderr.getvalue())
+
+    def test_rejects_environment_that_allows_admin_bypass(self):
+        self.api_responses["/repos/owner/repo/environments/pr-repair-write"]["can_admins_bypass"] = True
+        with patch.dict(os.environ, self.environment, clear=True):
+            with patch.object(GATE, "api", side_effect=self.api_responses.get):
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as raised:
+                        GATE.main()
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("administrator bypass", stderr.getvalue())
 
     def test_rejects_environment_that_allows_self_approval(self):
         self.api_responses["/repos/owner/repo/environments/pr-repair-write"]["protection_rules"][0][
