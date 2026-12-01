@@ -70,7 +70,9 @@ def main():
         if os.environ.get("GITHUB_REF") != expected_ref:
             raise GateError("workflow_dispatch must run from the trusted default branch")
         environment = api("/repos/" + repository + "/environments/pr-repair-write", token)
-        protection_rules = environment.get("protection_rules", []) if environment else []
+        if not environment or environment.get("can_admins_bypass") is not False:
+            raise GateError("pr-repair-write must disable administrator bypass")
+        protection_rules = environment.get("protection_rules", [])
         if not any(
             rule.get("type") == "required_reviewers"
             and rule.get("reviewers")
