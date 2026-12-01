@@ -173,9 +173,7 @@ class StewardEndToEndTests(unittest.TestCase):
         self.assertTrue(integrations["integrations"]["squash_merge"]["approval_required"])
         self.assertTrue(integrations["integrations"]["rebase_agent"]["approval_required"])
         self.assertFalse(integrations["mutations_performed"])
-        self.assertTrue(
-            all(not item["coordinator_write_performed"] for item in integrations["integrations"].values())
-        )
+        self.assertTrue(all(not item["coordinator_write_performed"] for item in integrations["integrations"].values()))
         self.assertFalse(modules["release_readiness"]["ready"])
         gpu = next(item for item in modules["validation"]["evidence"] if item["kind"] == "gpu_runtime")
         self.assertEqual(gpu["state"], "skipped")
