@@ -20,6 +20,8 @@ class RepairPolicyTests(unittest.TestCase):
             ".github/workflows/pr-repair.yml",
             "src/.github/actions/build.yml",
             ".circleci/config.yml",
+            "rebase-agent/engine/repair_agent.py",
+            "ci/run-tests.py",
         )
         for path in paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
