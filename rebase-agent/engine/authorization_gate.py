@@ -72,11 +72,13 @@ def main():
         environment = api("/repos/" + repository + "/environments/pr-repair-write", token)
         protection_rules = environment.get("protection_rules", []) if environment else []
         if not any(
-            rule.get("type") == "required_reviewers" and rule.get("reviewers")
+            rule.get("type") == "required_reviewers"
+            and rule.get("reviewers")
+            and rule.get("prevent_self_review") is True
             for rule in protection_rules
         ):
             raise GateError(
-                "pr-repair-write must have at least one required environment reviewer configured"
+                "pr-repair-write must require a reviewer and prevent self-approval"
             )
         pr = api("/repos/" + repository + "/pulls/%d" % number, token)
         if not pr:
