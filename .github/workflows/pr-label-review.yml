@@ -13,6 +13,7 @@ permissions:
   contents: read
 jobs:
   propose:
+    if: vars.PR_LABEL_REVIEW_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,6 +60,7 @@ jobs:
           retention-days: 1
   comment:
     needs: propose
+    if: needs.propose.result == 'success'
     outputs:
       comment_id: ${{ steps.post.outputs.comment_id }}
       published_hash: ${{ steps.published.outputs.published_hash }}
@@ -152,7 +154,7 @@ jobs:
           echo "comment_id=$(jq -r '.id' <<<"$response")" >> "$GITHUB_OUTPUT"
   apply:
     needs: [propose, comment]
-    if: vars.PR_LABEL_REVIEW_APPLY == 'true'
+    if: needs.propose.result == 'success' && needs.comment.result == 'success' && vars.PR_LABEL_REVIEW_APPLY == 'true'
     runs-on: ubuntu-latest
     environment: pr-label-review
     permissions:
