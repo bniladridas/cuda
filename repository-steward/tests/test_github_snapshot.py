@@ -59,7 +59,7 @@ text
     def test_version_evidence_keeps_missing_release_unavailable(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "CMakeLists.txt").write_text(
-                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\n", encoding="utf-8"
             )
 
             def runner(*args, **kwargs):
@@ -71,10 +71,25 @@ text
         self.assertIsNone(result["release_version"])
         self.assertIn("404", result["release_details"])
 
+    def test_version_evidence_handles_malformed_release_response(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "CMakeLists.txt").write_text(
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\n", encoding="utf-8"
+            )
+
+            def runner(*args, **kwargs):
+                return SimpleNamespace(returncode=0, stdout="[]", stderr="")
+
+            result = load_version_evidence("example/repo", Path(temporary), runner=runner)
+
+        self.assertEqual(result["declared_version"], "0.1.0")
+        self.assertIsNone(result["release_version"])
+        self.assertIn("not an object", result["release_details"])
+
     def test_version_evidence_does_not_infer_missing_project_version(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "CMakeLists.txt").write_text(
-                "project(cuda_kernels LANGUAGES CXX)\\n", encoding="utf-8"
+                "project(cuda_kernels LANGUAGES CXX)\n", encoding="utf-8"
             )
 
             def runner(*args, **kwargs):
