@@ -17,7 +17,10 @@ recommend existing repository labels and one open milestone, or abstain.
 
 The provider and model are explicit in label-review/engine/pr_review.py.
 There is no alternate provider or paid-model fallback. If the secret is
-missing or the provider fails, the proposal job fails closed.
+missing or the provider fails, the proposal job fails closed. OpenRouter HTTP
+failures are reported with their status and reason in the workflow log, without
+printing the response body or request credentials. This distinguishes provider
+rejection, rate limiting and connectivity failures for diagnosis.
 
 ## Trust boundaries
 

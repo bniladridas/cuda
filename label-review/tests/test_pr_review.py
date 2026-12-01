@@ -59,6 +59,22 @@ class PRReviewTests(unittest.TestCase):
         self.assertEqual(pr_review.inline_code("name"), "`name`")
         self.assertEqual(pr_review.inline_code("`name`"), "`` `name` ``")
 
+    def test_openrouter_http_errors_report_status_without_exposing_response_body(self):
+        data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
+        error = pr_review.urllib.error.HTTPError(
+            "https://openrouter.ai/api/v1/chat/completions",
+            429,
+            "Too Many Requests",
+            hdrs=None,
+            fp=None,
+        )
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", side_effect=error),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429 \(Too Many Requests\)"):
+                pr_review.ask_model(data)
+
     def test_missing_provider_key_fails_without_fallback(self):
         data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
         with patch.dict(os.environ, {}, clear=True):
