@@ -27,6 +27,12 @@ class StewardEndToEndTests(unittest.TestCase):
         }
         responses = {
             "repos/example/cuda": {"default_branch": "main"},
+            "repos/example/cuda/releases/latest": {
+                "tag_name": "v0.1.0",
+                "html_url": "https://example.invalid/releases/v0.1.0",
+                "draft": False,
+                "prerelease": False,
+            },
             "repos/example/cuda/issues?state=all&per_page=100": [[issue]],
             "repos/example/cuda/pulls?state=all&per_page=100": [[]],
             "repos/example/cuda/branches/main": {"commit": {"sha": head_sha}},
@@ -65,6 +71,9 @@ class StewardEndToEndTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout=json.dumps(value), stderr="")
 
         with tempfile.TemporaryDirectory() as temporary:
+            (Path(temporary) / "CMakeLists.txt").write_text(
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+            )
             with (
                 patch("engine.github_snapshot.load_repository_files", return_value={"README.md": "# Example\n"}),
                 patch("engine.github_snapshot.load_benchmark_results", return_value=[]),
@@ -73,6 +82,8 @@ class StewardEndToEndTests(unittest.TestCase):
 
         report = build_report(snapshot)
         self.assertEqual(snapshot["head_sha"], head_sha)
+        self.assertEqual(snapshot["version_evidence"]["declared_version"], "0.1.0")
+        self.assertEqual(snapshot["version_evidence"]["release_version"], "v0.1.0")
         self.assertEqual(snapshot["issues"][0]["number"], 12)
         self.assertEqual(report["modules"]["validation"]["evidence"][0]["state"], "success")
         gpu = next(item for item in report["modules"]["validation"]["evidence"] if item["kind"] == "gpu_runtime")

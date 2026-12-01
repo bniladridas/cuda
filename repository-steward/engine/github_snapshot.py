@@ -167,6 +167,50 @@ def load_benchmark_results(root: Path) -> list[dict]:
     return results
 
 
+def load_version_evidence(repository: str, root: Path, *, runner=subprocess.run) -> dict:
+    """Collect explicit project and published-release versions without guessing."""
+    declared_version = None
+    declared_details = ""
+    cmake_file = root / "CMakeLists.txt"
+    try:
+        cmake_content = cmake_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        declared_details = f"project version unavailable: cannot read CMakeLists.txt: {exc}"
+    else:
+        match = re.search(r"(?is)\\bproject\\s*\\(\\s*[^)]*?\\bVERSION\\s+([^\\s)]+)", cmake_content)
+        if match:
+            declared_version = match.group(1).strip('"')
+            declared_details = f"declared version read from {cmake_file.name}"
+        else:
+            declared_details = "project version unavailable: no literal project(VERSION ...) was found in CMakeLists.txt"
+
+    release_version = None
+    release_url = ""
+    release_details = ""
+    try:
+        release = run_gh(f"repos/{repository}/releases/latest", runner=runner)
+    except SnapshotError as exc:
+        release_details = f"published release version unavailable: {exc}"
+    else:
+        tag = release.get("tag_name")
+        if isinstance(tag, str) and tag.strip() and not release.get("draft") and not release.get("prerelease"):
+            release_version = tag.strip()
+            release_url = release.get("html_url") or ""
+            release_details = "version read from the latest published GitHub release"
+        else:
+            release_details = "published release version unavailable: latest release response had no usable published tag"
+
+    return {
+        "declared_version": declared_version,
+        "declared_source": "CMakeLists.txt",
+        "declared_details": declared_details,
+        "release_version": release_version,
+        "release_source": "GitHub latest published release",
+        "release_url": release_url,
+        "release_details": release_details,
+    }
+
+
 def _labels(items):
     return sorted(item.get("name", "") for item in items or [] if item.get("name"))
 
@@ -499,6 +543,7 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
         "issues": issues,
         "pull_requests": pull_requests,
         "validations": validations,
+        "version_evidence": load_version_evidence(repository, root, runner=runner),
         "benchmark_results": load_benchmark_results(root),
         "files": load_repository_files(root),
     }

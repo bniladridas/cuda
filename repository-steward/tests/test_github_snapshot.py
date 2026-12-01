@@ -12,6 +12,7 @@ from engine.github_snapshot import (
     criteria_from_body,
     issue_dependencies,
     load_benchmark_results,
+    load_version_evidence,
     pull_request_review_decision,
     run_gh,
     validation_run_metadata,
@@ -32,6 +33,62 @@ text
 
     def test_dependency_extraction_is_sorted_and_excludes_self(self):
         self.assertEqual(issue_dependencies("Depends on #8 and #3, also #8", 3), [8])
+
+    def test_version_evidence_uses_cmake_version_and_latest_published_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "CMakeLists.txt").write_text(
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+            )
+            payload = {
+                "tag_name": "v0.1.0",
+                "html_url": "https://github.com/example/repo/releases/tag/v0.1.0",
+                "draft": False,
+                "prerelease": False,
+            }
+
+            def runner(command, **kwargs):
+                self.assertEqual(command[-1], "repos/example/repo/releases/latest")
+                return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+
+            result = load_version_evidence("example/repo", Path(temporary), runner=runner)
+
+        self.assertEqual(result["declared_version"], "0.1.0")
+        self.assertEqual(result["release_version"], "v0.1.0")
+        self.assertEqual(result["release_url"], payload["html_url"])
+
+    def test_version_evidence_keeps_missing_release_unavailable(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "CMakeLists.txt").write_text(
+                "project(cuda_kernels VERSION 0.1.0 LANGUAGES CXX)\\n", encoding="utf-8"
+            )
+
+            def runner(*args, **kwargs):
+                return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404 Not Found")
+
+            result = load_version_evidence("example/repo", Path(temporary), runner=runner)
+
+        self.assertEqual(result["declared_version"], "0.1.0")
+        self.assertIsNone(result["release_version"])
+        self.assertIn("404", result["release_details"])
+
+    def test_version_evidence_does_not_infer_missing_project_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "CMakeLists.txt").write_text(
+                "project(cuda_kernels LANGUAGES CXX)\\n", encoding="utf-8"
+            )
+
+            def runner(*args, **kwargs):
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout=json.dumps({"tag_name": "v0.1.0", "draft": False, "prerelease": False}),
+                    stderr="",
+                )
+
+            result = load_version_evidence("example/repo", Path(temporary), runner=runner)
+
+        self.assertIsNone(result["declared_version"])
+        self.assertEqual(result["release_version"], "v0.1.0")
+        self.assertIn("no literal project(VERSION ...)", result["declared_details"])
 
     def test_benchmark_results_are_loaded_from_results_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
