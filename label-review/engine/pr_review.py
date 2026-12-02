@@ -160,8 +160,8 @@ def ask_model(data):
         return raw
 
     try:
-        raw = request_content(payload)
         try:
+            raw = request_content(payload)
             answer = json.loads(raw)
         except json.JSONDecodeError:
             retry_payload = dict(payload)
@@ -173,13 +173,13 @@ def ask_model(data):
                 },
                 payload["messages"][1],
             ]
-            raw = request_content(retry_payload)
             try:
+                raw = request_content(retry_payload)
                 answer = json.loads(raw)
             except json.JSONDecodeError as exc:
                 raise ReviewError(
                     "model response remained invalid JSON after one same-model retry "
-                    + f"(response length: {len(raw)})"
+                    + f"(response length: {len(raw) if 'raw' in locals() else 0})"
                 ) from exc
     except urllib.error.HTTPError as exc:
         raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
