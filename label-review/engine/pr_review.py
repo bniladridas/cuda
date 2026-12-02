@@ -345,19 +345,22 @@ def verify_and_apply(number, artifact_path):
     repo = data["repo"]
     issue_path = "repos/" + repo + "/issues/" + str(number)
 
+    # Check milestone concurrency before making any metadata write. GitHub
+    # has no conditional update, so this narrows the race and avoids applying
+    # labels when a milestone edit is already visible.
+    if artifact["milestone"] is not None and artifact["milestone"] != artifact["current_milestone"]:
+        current = gh(["repos/" + repo + "/pulls/" + str(number)])
+        current_milestone = (current.get("milestone") or {}).get("number")
+        if current_milestone != artifact["current_milestone"]:
+            raise ReviewError("PR milestone changed before apply; no metadata was changed")
+
     # Add only the approved labels. The additive endpoint preserves labels
     # added by people after the verification snapshot.
     additions = artifact["add_labels"]
     if additions:
         gh([issue_path + "/labels", "-X", "POST", "--input", "-"], payload={"labels": additions})
 
-    # Re-read the milestone immediately before changing it. GitHub does not
-    # offer a conditional milestone update, so abort if the reviewed value moved.
     if artifact["milestone"] is not None and artifact["milestone"] != artifact["current_milestone"]:
-        current = gh(["repos/" + repo + "/pulls/" + str(number)])
-        current_milestone = (current.get("milestone") or {}).get("number")
-        if current_milestone != artifact["current_milestone"]:
-            raise ReviewError("PR milestone changed before apply; no milestone update was made")
         gh([issue_path, "-X", "PATCH", "--input", "-"], payload={"milestone": artifact["milestone"]})
     print("Applied approved PR metadata proposal.")
 
