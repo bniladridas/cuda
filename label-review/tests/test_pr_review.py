@@ -75,6 +75,41 @@ class PRReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
                 pr_review.ask_model(data)
 
+    def test_invalid_confidence_in_retry_output_fails_closed(self):
+        data = {
+            "known_labels": ["bug"],
+            "milestones": [],
+            "title": "t",
+            "body": "b",
+            "files": [{"filename": "src/a.py"}],
+            "diff": "+return True",
+        }
+        answer = {
+            "labels": ["bug"],
+            "milestone": None,
+            "confidence": "maybe",
+            "rationale": "Supported",
+            "evidence": [{"file": "src/a.py", "quote": "return True"}],
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                body = {"choices": [{"message": {"content": json.dumps(answer)}}]}
+                return json.dumps(body).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "confidence is invalid"):
+                pr_review.ask_model(data)
+
     def test_json_object_with_wrong_shape_fails_closed(self):
         data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
 
