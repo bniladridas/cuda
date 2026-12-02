@@ -159,6 +159,7 @@ def ask_model(data):
             raise ReviewError("model response content had an unsupported type")
         return raw
 
+    raw = ""
     try:
         try:
             raw = request_content(payload)
@@ -179,7 +180,7 @@ def ask_model(data):
             except json.JSONDecodeError as exc:
                 raise ReviewError(
                     "model response remained invalid JSON after one same-model retry "
-                    + f"(response length: {len(raw) if 'raw' in locals() else 0})"
+                    + f"(response length: {len(raw)})"
                 ) from exc
     except urllib.error.HTTPError as exc:
         raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
