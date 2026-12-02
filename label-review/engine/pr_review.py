@@ -191,8 +191,7 @@ def ask_model(data):
                 answer = json.loads(raw)
             except (json.JSONDecodeError, ModelResponseError) as exc:
                 raise ReviewError(
-                    "model response remained malformed after one same-model retry "
-                    + f"(response length: {len(raw)})"
+                    "model response remained malformed after one same-model retry " + f"(response length: {len(raw)})"
                 ) from exc
     except urllib.error.HTTPError as exc:
         raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
