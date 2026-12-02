@@ -208,12 +208,49 @@ is not a unit test. The first live run is the first real call.
 
 - A new issue gets at most one review, and existing issues are not processed
   automatically.
-- Pull requests are not reviewed. The issue endpoint returns them and
-  `gh issue view` reads them as issues, so a dispatched pull request number is
-  rejected explicitly.
+- The issue engine does not process pull requests. This repository has a
+  separate diff-aware PR workflow, documented below.
 - The model never chooses component labels.
 - The engine proposes less than a human sometimes would. That is visible in
   the proposal, which lists the paths it used or says that none were found.
 - The job that runs the engine holds only `issues: read`. Posting the proposal
   needs `issues: write`, so it is a separate job that does nothing else. The
   apply job holds `issues: write` for the label write and the audit comment.
+
+
+## Pull request metadata review
+
+Pull requests use the separate `.github/workflows/pr-label-review.yml`
+workflow and `engine/pr_review.py`. It reads the live PR diff, changed files,
+labels and open milestones, then asks `openrouter/free` for evidence-backed
+recommendations. It never uses a paid-model fallback. A malformed model result
+is retried once with the same model in JSON-object mode; a second invalid
+response fails closed without publishing or applying metadata.
+
+Configure these repository variables and secrets:
+
+| Setting | Type | Purpose |
+| --- | --- | --- |
+| `PR_LABEL_REVIEW_ENABLED=true` | Variable | Enables proposal and comment jobs |
+| `PR_LABEL_REVIEW_APPLY=true` | Variable | Enables the approval-gated apply job |
+| `CUDA_ACTIONS_APP_ID` | Variable | GitHub App ID used for scoped workflow tokens |
+| `CUDA_ACTIONS_PRIVATE_KEY` | Secret | Private key for that GitHub App |
+| `OPENROUTER_API_KEY` | Secret | Access to the configured free model |
+
+Create a protected GitHub Environment named `pr-label-review` and configure
+at least one required reviewer. The proposal job has read-only PR and issue
+permissions. The comment job publishes the proposal but does not change PR
+metadata. The apply job runs only when both variables are enabled and the
+Environment approval is granted.
+
+The workflow runs on PR open, synchronize, reopen, edit and ready-for-review
+events. A `workflow_dispatch` input can review an existing open PR by number.
+It rejects draft PRs, oversized or malformed diffs, unknown taxonomy values,
+and stale proposals. Before applying, it verifies the proposal artifact and
+re-fetches the PR state. Labels are added through GitHub's additive labels
+endpoint so labels added by people are not replaced. A proposed milestone is
+re-checked immediately before its update.
+
+The proposal is advisory. No label or milestone is changed before protected
+Environment approval. Failed, uncertain or malformed model output stops the
+run without metadata changes.
