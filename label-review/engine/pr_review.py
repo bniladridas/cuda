@@ -361,6 +361,12 @@ def verify_and_apply(number, artifact_path):
         gh([issue_path + "/labels", "-X", "POST", "--input", "-"], payload={"labels": additions})
 
     if artifact["milestone"] is not None and artifact["milestone"] != artifact["current_milestone"]:
+        # The label request may take time. Re-read again immediately before
+        # the milestone PATCH so a concurrent human edit is not overwritten.
+        current = gh(["repos/" + repo + "/pulls/" + str(number)])
+        current_milestone = (current.get("milestone") or {}).get("number")
+        if current_milestone != artifact["current_milestone"]:
+            raise ReviewError("PR milestone changed before milestone update; no milestone update was made")
         gh([issue_path, "-X", "PATCH", "--input", "-"], payload={"milestone": artifact["milestone"]})
     print("Applied approved PR metadata proposal.")
 
