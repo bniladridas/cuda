@@ -30,7 +30,7 @@
     },
     {
       "name": "label-review",
-      "description": "The issue label review engine and its reusable workflow."
+      "description": "Issue and diff-aware pull request label and milestone review engines and workflows."
     },
     {
       "name": "pr-confidence",
