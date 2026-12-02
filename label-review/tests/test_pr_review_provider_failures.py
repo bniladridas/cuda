@@ -72,7 +72,54 @@ class ProviderFailureTests(unittest.TestCase):
 
         self.assertEqual(request.call_count, 2)
 
-    def test_missing_model_response_fields_fail_closed(self):
+    def test_empty_choices_envelope_retries_once_and_accepts_valid_retry(self):
+        answer = {
+            "labels": ["bug"],
+            "milestone": 4,
+            "confidence": "high",
+            "rationale": "The diff fixes the reported behavior.",
+            "evidence": [{"file": "src/example.py", "quote": "+return True"}],
+        }
+
+        class FakeResponse:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return self.body
+
+        responses = [
+            FakeResponse(json.dumps({"choices": []}).encode()),
+            FakeResponse(
+                json.dumps(
+                    {"choices": [{"message": {"content": json.dumps(answer)}}]}
+                ).encode()
+            ),
+        ]
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
+            patch.object(
+                pr_review.urllib.request, "urlopen", side_effect=responses
+            ) as request,
+        ):
+            result = pr_review.ask_model(self.data)
+
+        self.assertEqual(result, answer)
+        self.assertEqual(request.call_count, 2)
+        first_payload = json.loads(request.call_args_list[0].args[0].data)
+        retry_payload = json.loads(request.call_args_list[1].args[0].data)
+        self.assertEqual(first_payload["model"], pr_review.MODEL)
+        self.assertEqual(retry_payload["model"], pr_review.MODEL)
+        self.assertEqual(retry_payload["response_format"], {"type": "json_object"})
+
+    def test_repeated_empty_choices_envelope_fails_closed_after_one_retry(self):
         class FakeResponse:
             def __enter__(self):
                 return self
@@ -85,10 +132,16 @@ class ProviderFailureTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
-            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+            patch.object(
+                pr_review.urllib.request, "urlopen", return_value=FakeResponse()
+            ) as request,
         ):
-            with self.assertRaisesRegex(pr_review.ReviewError, "did not contain a choice"):
+            with self.assertRaisesRegex(
+                pr_review.ReviewError, "remained malformed after one same-model retry"
+            ):
                 pr_review.ask_model(self.data)
+
+        self.assertEqual(request.call_count, 2)
 
 
 if __name__ == "__main__":
