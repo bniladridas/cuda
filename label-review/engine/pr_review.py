@@ -28,9 +28,16 @@ class ReviewError(Exception):
 
 
 def gh(args, payload=None, text=False):
-    proc = subprocess.run(
-        ["gh", "api", *args], input=json.dumps(payload) if payload is not None else None, capture_output=True, text=True
-    )
+    try:
+        proc = subprocess.run(
+            ["gh", "api", *args],
+            input=json.dumps(payload) if payload is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ReviewError("GitHub API request timed out") from exc
     if proc.returncode:
         raise ReviewError("GitHub API request failed: " + (proc.stderr or proc.stdout)[:500])
     return proc.stdout if text else json.loads(proc.stdout)
