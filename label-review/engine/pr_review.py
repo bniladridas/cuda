@@ -165,7 +165,11 @@ def ask_model(data):
                         raise ValueError("Retry-After must be finite and non-negative")
                 except ValueError:
                     delay = 2**attempt
-                time.sleep(min(delay, 10))
+                if delay > 10:
+                    # Do not retry before the provider's requested wait.
+                    # Surface the rate limit instead of silently shortening it.
+                    raise exc
+                time.sleep(delay)
         if not isinstance(result, dict):
             raise ModelResponseError("model response was not a JSON object")
         choices = result.get("choices")

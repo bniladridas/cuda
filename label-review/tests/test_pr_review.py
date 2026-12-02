@@ -178,6 +178,25 @@ class PRReviewTests(unittest.TestCase):
                 self.assertEqual(request.call_count, 2)
                 sleep.assert_called_once_with(1)
 
+    def test_long_retry_after_is_not_shortened_or_retried_early(self):
+        data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
+        rate_limit = pr_review.urllib.error.HTTPError(
+            "https://openrouter.ai/api/v1/chat/completions",
+            429,
+            "Too Many Requests",
+            hdrs={"Retry-After": "30"},
+            fp=None,
+        )
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", side_effect=rate_limit) as request,
+            patch.object(pr_review.time, "sleep") as sleep,
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
+                pr_review.ask_model(data)
+        request.assert_called_once()
+        sleep.assert_not_called()
+
     def test_invalid_confidence_in_retry_output_fails_closed(self):
         data = {
             "known_labels": ["bug"],
