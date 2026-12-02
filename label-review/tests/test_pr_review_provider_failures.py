@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import unittest
 import urllib.error
@@ -21,6 +22,17 @@ class ProviderFailureTests(unittest.TestCase):
             "files": [{"filename": "src/example.py"}],
             "diff": "diff --git a/src/example.py b/src/example.py\n+return True",
         }
+
+    def test_github_api_timeout_fails_closed(self):
+        with patch.object(
+            pr_review.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired(["gh", "api"], timeout=30),
+        ) as request:
+            with self.assertRaisesRegex(pr_review.ReviewError, "GitHub API request timed out"):
+                pr_review.gh(["repos/owner/repo/pulls/12"])
+
+        self.assertEqual(request.call_args.kwargs["timeout"], 30)
 
     def test_http_error_fails_closed_without_exposing_response_details(self):
         error = urllib.error.HTTPError(
