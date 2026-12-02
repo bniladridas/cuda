@@ -739,7 +739,6 @@ class PRReviewTests(unittest.TestCase):
                             pr_review.verify_and_apply(12, str(path))
                         write.assert_not_called()
 
-
     def test_snapshot_rejects_closed_pull_request_before_loading_diff(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"}):
             with patch.object(pr_review, "gh", return_value={"state": "closed"}) as gh:
