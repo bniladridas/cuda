@@ -127,6 +127,57 @@ class PRReviewTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once_with(1)
 
+    def test_non_finite_and_negative_retry_after_values_use_bounded_fallback(self):
+        data = {
+            "known_labels": ["bug"],
+            "milestones": [],
+            "title": "t",
+            "body": "b",
+            "files": [{"filename": "src/a.py"}],
+            "diff": "+return True",
+        }
+        answer = {
+            "labels": ["bug"],
+            "milestone": None,
+            "confidence": "high",
+            "rationale": "Supported",
+            "evidence": [{"file": "src/a.py", "quote": "return True"}],
+        }
+        response = {"choices": [{"message": {"content": json.dumps(answer)}}]}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(response).encode()
+
+        for retry_after in ("NaN", "inf", "-inf", "-1"):
+            with self.subTest(retry_after=retry_after):
+                rate_limit = pr_review.urllib.error.HTTPError(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    429,
+                    "Too Many Requests",
+                    hdrs={"Retry-After": retry_after},
+                    fp=None,
+                )
+                with (
+                    patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+                    patch.object(
+                        pr_review.urllib.request,
+                        "urlopen",
+                        side_effect=[rate_limit, FakeResponse()],
+                    ) as request,
+                    patch.object(pr_review.time, "sleep") as sleep,
+                ):
+                    result = pr_review.ask_model(data)
+                self.assertEqual(result, answer)
+                self.assertEqual(request.call_count, 2)
+                sleep.assert_called_once_with(1)
+
     def test_invalid_confidence_in_retry_output_fails_closed(self):
         data = {
             "known_labels": ["bug"],
