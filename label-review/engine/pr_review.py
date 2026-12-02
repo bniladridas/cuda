@@ -125,6 +125,7 @@ def ask_model(data):
             "json_schema": {"name": "pr_triage", "strict": True, "schema": schema},
         },
     }
+
     def request_content(request_payload):
         model_request = urllib.request.Request(
             URL,
