@@ -151,9 +151,7 @@ def ask_model(data):
         raw = message.get("content")
         if isinstance(raw, list):
             raw = "".join(
-                item.get("text", "")
-                for item in raw
-                if isinstance(item, dict) and isinstance(item.get("text"), str)
+                item.get("text", "") for item in raw if isinstance(item, dict) and isinstance(item.get("text"), str)
             )
         if raw is None:
             return ""
