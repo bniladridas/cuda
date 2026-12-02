@@ -53,12 +53,12 @@ class ProviderFailureTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
-            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()) as request,
         ):
             with self.assertRaisesRegex(pr_review.ReviewError, "one same-model retry"):
                 pr_review.ask_model(self.data)
 
-        self.assertEqual(pr_review.urllib.request.urlopen.call_count, 2)
+        self.assertEqual(request.call_count, 2)
 
     def test_missing_model_response_fields_fail_closed(self):
         class FakeResponse:
