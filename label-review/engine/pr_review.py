@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -148,8 +149,20 @@ def ask_model(data):
             },
             method="POST",
         )
-        with urllib.request.urlopen(model_request, timeout=45) as response:
-            result = json.loads(response.read().decode())
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(model_request, timeout=45) as response:
+                    result = json.loads(response.read().decode())
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429 or attempt == 2:
+                    raise
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = float(retry_after) if retry_after is not None else 2**attempt
+                except ValueError:
+                    delay = 2**attempt
+                time.sleep(min(max(delay, 0), 10))
         if not isinstance(result, dict):
             raise ModelResponseError("model response was not a JSON object")
         choices = result.get("choices")
