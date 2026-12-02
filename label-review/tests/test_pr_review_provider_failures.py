@@ -96,18 +96,12 @@ class ProviderFailureTests(unittest.TestCase):
 
         responses = [
             FakeResponse(json.dumps({"choices": []}).encode()),
-            FakeResponse(
-                json.dumps(
-                    {"choices": [{"message": {"content": json.dumps(answer)}}]}
-                ).encode()
-            ),
+            FakeResponse(json.dumps({"choices": [{"message": {"content": json.dumps(answer)}}]}).encode()),
         ]
 
         with (
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
-            patch.object(
-                pr_review.urllib.request, "urlopen", side_effect=responses
-            ) as request,
+            patch.object(pr_review.urllib.request, "urlopen", side_effect=responses) as request,
         ):
             result = pr_review.ask_model(self.data)
 
@@ -132,13 +126,9 @@ class ProviderFailureTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
-            patch.object(
-                pr_review.urllib.request, "urlopen", return_value=FakeResponse()
-            ) as request,
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()) as request,
         ):
-            with self.assertRaisesRegex(
-                pr_review.ReviewError, "remained malformed after one same-model retry"
-            ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "remained malformed after one same-model retry"):
                 pr_review.ask_model(self.data)
 
         self.assertEqual(request.call_count, 2)
