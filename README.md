@@ -221,7 +221,7 @@ pr-scope-guard/         read-only PR title scope and changed-file check
 pr-title/               optional PR title suggestion engine and tests
 pr-create/              diff-grounded PR creation and body-refresh engines
 runners/                build / test / benchmark scripts
-docs/                   hardware, methodology, C++ quality, PR evidence, label review, PR creation, scope check and repository report architecture
+docs/                   API, hardware, benchmarking and workflow guides
 label-review/           reusable issue label review engine and tests
 format-repair/          approval-gated C/C++/CUDA and Python formatting repair
 issue-landing/          issue landing report engine and offline tests
