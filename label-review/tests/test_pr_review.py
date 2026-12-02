@@ -546,6 +546,8 @@ class PRReviewTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(pr_review.ReviewError, "outside the live repository taxonomy"):
             run_answer({**base, "labels": ["unknown"]})
+        with self.assertRaisesRegex(pr_review.ReviewError, "labels contain duplicates"):
+            run_answer({**base, "labels": ["bug", "bug"]})
         with self.assertRaisesRegex(pr_review.ReviewError, "outside the live open milestones"):
             run_answer({**base, "milestone": 99})
         abstained = run_answer({**base, "confidence": "low"})
