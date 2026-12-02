@@ -73,7 +73,7 @@ class ProviderFailureTests(unittest.TestCase):
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-secret"}),
             patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
         ):
-            with self.assertRaisesRegex(pr_review.ReviewError, "IndexError"):
+            with self.assertRaisesRegex(pr_review.ReviewError, "did not contain a choice"):
                 pr_review.ask_model(self.data)
 
 
