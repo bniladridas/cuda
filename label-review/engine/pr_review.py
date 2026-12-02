@@ -131,11 +131,60 @@ def ask_model(data):
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "X-Title": "cuda-pr-review"},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=45) as response:
+    def request_content(request_payload):
+        model_request = urllib.request.Request(
+            URL,
+            data=json.dumps(request_payload).encode(),
+            headers={
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+                "X-Title": "cuda-pr-review",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(model_request, timeout=45) as response:
             result = json.loads(response.read().decode())
-        raw = result["choices"][0]["message"]["content"]
-        answer = json.loads(raw)
+        choices = result.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ReviewError("model response did not contain a choice")
+        message = choices[0].get("message")
+        if not isinstance(message, dict):
+            raise ReviewError("model response did not contain a message")
+        if isinstance(message.get("parsed"), dict):
+            return json.dumps(message["parsed"])
+        raw = message.get("content")
+        if isinstance(raw, list):
+            raw = "".join(
+                item.get("text", "")
+                for item in raw
+                if isinstance(item, dict) and isinstance(item.get("text"), str)
+            )
+        if not isinstance(raw, str) or not raw.strip():
+            raise ReviewError("model response did not contain text JSON")
+        return raw
+
+    try:
+        raw = request_content(payload)
+        try:
+            answer = json.loads(raw)
+        except json.JSONDecodeError:
+            retry_payload = dict(payload)
+            retry_payload["response_format"] = {"type": "json_object"}
+            retry_payload["messages"] = [
+                {
+                    "role": "system",
+                    "content": SYSTEM + " Return exactly one valid JSON object and no Markdown.",
+                },
+                payload["messages"][1],
+            ]
+            raw = request_content(retry_payload)
+            try:
+                answer = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise ReviewError(
+                    "model response remained invalid JSON after one same-model retry "
+                    + f"(response length: {len(raw)})"
+                ) from exc
     except urllib.error.HTTPError as exc:
         raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:
@@ -261,11 +310,23 @@ def verify_proposal(number, artifact_path):
 
 def verify_and_apply(number, artifact_path):
     data, artifact = load_and_verify_proposal(number, artifact_path)
-    final_labels = sorted(set(data["labels"]) | set(artifact["add_labels"]))
-    patch = {"labels": final_labels}
-    if artifact["milestone"] is not None:
-        patch["milestone"] = artifact["milestone"]
-    gh(["repos/" + data["repo"] + "/issues/" + str(number), "-X", "PATCH", "--input", "-"], payload=patch)
+    repo = data["repo"]
+    issue_path = "repos/" + repo + "/issues/" + str(number)
+
+    # Add only the approved labels. The additive endpoint preserves labels
+    # added by people after the verification snapshot.
+    additions = artifact["add_labels"]
+    if additions:
+        gh([issue_path + "/labels", "-X", "POST", "--input", "-"], payload={"labels": additions})
+
+    # Re-read the milestone immediately before changing it. GitHub does not
+    # offer a conditional milestone update, so abort if the reviewed value moved.
+    if artifact["milestone"] is not None and artifact["milestone"] != artifact["current_milestone"]:
+        current = gh(["repos/" + repo + "/pulls/" + str(number)])
+        current_milestone = (current.get("milestone") or {}).get("number")
+        if current_milestone != artifact["current_milestone"]:
+            raise ReviewError("PR milestone changed before apply; no milestone update was made")
+        gh([issue_path, "-X", "PATCH", "--input", "-"], payload={"milestone": artifact["milestone"]})
     print("Applied approved PR metadata proposal.")
 
 
