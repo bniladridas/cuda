@@ -193,6 +193,8 @@ def ask_model(data):
         raise ReviewError("model response JSON does not match the required object shape")
     if not isinstance(answer["labels"], list) or not all(isinstance(label, str) for label in answer["labels"]):
         raise ReviewError("model response labels must be an array of strings")
+    if len(answer["labels"]) != len(set(answer["labels"])):
+        raise ReviewError("model response labels contain duplicates")
     if answer["milestone"] is not None and type(answer["milestone"]) is not int:
         raise ReviewError("model response milestone must be an integer or null")
     if answer["confidence"] not in {"low", "medium", "high"}:
