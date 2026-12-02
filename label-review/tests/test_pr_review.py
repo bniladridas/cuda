@@ -70,10 +70,62 @@ class PRReviewTests(unittest.TestCase):
         )
         with (
             patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
-            patch.object(pr_review.urllib.request, "urlopen", side_effect=error),
+            patch.object(pr_review.urllib.request, "urlopen", side_effect=[error, error, error]) as request,
+            patch.object(pr_review.time, "sleep") as sleep,
         ):
             with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
                 pr_review.ask_model(data)
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_openrouter_rate_limit_retries_same_request_before_succeeding(self):
+        data = {
+            "known_labels": ["bug"],
+            "milestones": [{"number": 2, "title": "Current"}],
+            "title": "t",
+            "body": "b",
+            "files": [{"filename": "src/a.py"}],
+            "diff": "+return True",
+        }
+        answer = {
+            "labels": ["bug"],
+            "milestone": 2,
+            "confidence": "high",
+            "rationale": "Supported by the changed code.",
+            "evidence": [{"file": "src/a.py", "quote": "return True"}],
+        }
+        response = {"choices": [{"message": {"content": json.dumps(answer)}}]}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(response).encode()
+
+        rate_limit = pr_review.urllib.error.HTTPError(
+            "https://openrouter.ai/api/v1/chat/completions",
+            429,
+            "Too Many Requests",
+            hdrs=None,
+            fp=None,
+        )
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(
+                pr_review.urllib.request,
+                "urlopen",
+                side_effect=[rate_limit, FakeResponse()],
+            ) as request,
+            patch.object(pr_review.time, "sleep") as sleep,
+        ):
+            result = pr_review.ask_model(data)
+        self.assertEqual(result, answer)
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(1)
 
     def test_invalid_confidence_in_retry_output_fails_closed(self):
         data = {
