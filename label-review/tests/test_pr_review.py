@@ -75,6 +75,182 @@ class PRReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
                 pr_review.ask_model(data)
 
+    def test_invalid_confidence_in_retry_output_fails_closed(self):
+        data = {
+            "known_labels": ["bug"],
+            "milestones": [],
+            "title": "t",
+            "body": "b",
+            "files": [{"filename": "src/a.py"}],
+            "diff": "+return True",
+        }
+        answer = {
+            "labels": ["bug"],
+            "milestone": None,
+            "confidence": "maybe",
+            "rationale": "Supported",
+            "evidence": [{"file": "src/a.py", "quote": "return True"}],
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                body = {"choices": [{"message": {"content": json.dumps(answer)}}]}
+                return json.dumps(body).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()),
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "confidence is invalid"):
+                pr_review.ask_model(data)
+
+    def test_json_object_with_wrong_shape_fails_closed(self):
+        data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"choices": [{"message": {"content": json.dumps({"labels": []})}}]}).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()) as request,
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "required object shape"):
+                pr_review.ask_model(data)
+
+        request.assert_called_once()
+
+    def test_malformed_model_json_retries_once_with_json_object(self):
+        data = {
+            "known_labels": ["bug"],
+            "milestones": [],
+            "title": "t",
+            "body": "b",
+            "files": [{"filename": "src/a.py"}],
+            "diff": "+return True",
+        }
+        answer = {
+            "labels": ["bug"],
+            "milestone": None,
+            "confidence": "high",
+            "rationale": "Supported",
+            "evidence": [{"file": "src/a.py", "quote": "return True"}],
+        }
+
+        class FakeResponse:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"choices": [{"message": {"content": self.body}}]}).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(
+                pr_review.urllib.request,
+                "urlopen",
+                side_effect=[FakeResponse("not JSON"), FakeResponse(json.dumps(answer))],
+            ) as request,
+        ):
+            result = pr_review.ask_model(data)
+
+        self.assertEqual(result, answer)
+        self.assertEqual(request.call_count, 2)
+        retry_payload = json.loads(request.call_args.args[0].data.decode())
+        self.assertEqual(retry_payload["model"], pr_review.MODEL)
+        self.assertEqual(retry_payload["response_format"], {"type": "json_object"})
+
+    def test_malformed_model_json_fails_closed_after_retry(self):
+        data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"choices": [{"message": {"content": "not JSON"}}]}).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()) as request,
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "one same-model retry"):
+                pr_review.ask_model(data)
+
+        self.assertEqual(request.call_count, 2)
+
+    def test_milestone_is_rechecked_before_approved_update(self):
+        data = {
+            "repo": "owner/repo",
+            "number": 12,
+            "title": "title",
+            "body": "body",
+            "head_sha": "a" * 40,
+            "base_sha": "b" * 40,
+            "diff": "diff",
+            "files": [{"filename": "src/a.py", "status": "modified", "additions": 1, "deletions": 0}],
+            "labels": ["bug"],
+            "milestone": 2,
+            "known_labels": ["bug", "enhancement"],
+            "milestones": [{"number": 2, "title": "Current"}, {"number": 3, "title": "Next"}],
+        }
+        identity = pr_review.digest(
+            {
+                "title": data["title"],
+                "body": data["body"],
+                "head_sha": data["head_sha"],
+                "base_sha": data["base_sha"],
+                "diff": data["diff"],
+                "files": data["files"],
+            }
+        )
+        artifact = {
+            "version": 1,
+            "repo": "owner/repo",
+            "number": 12,
+            "identity": identity,
+            "metadata": pr_review.digest({"labels": ["bug"], "milestone": 2}),
+            "current_labels": ["bug"],
+            "current_milestone": 2,
+            "add_labels": [],
+            "milestone": 3,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "proposal.json"
+            path.write_text(json.dumps(artifact), encoding="utf-8")
+            with (
+                patch.object(pr_review, "snapshot", return_value=data),
+                patch.object(pr_review, "gh", side_effect=[{"milestone": {"number": 2}}, None]) as gh,
+            ):
+                pr_review.verify_and_apply(12, str(path))
+
+        self.assertEqual(gh.call_args_list[0].args[0], ["repos/owner/repo/pulls/12"])
+        self.assertEqual(
+            gh.call_args_list[1].kwargs["payload"],
+            {"milestone": 3},
+        )
+
     def test_missing_provider_key_fails_without_fallback(self):
         data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
         with patch.dict(os.environ, {}, clear=True):
@@ -199,8 +375,10 @@ class PRReviewTests(unittest.TestCase):
             path.write_text(json.dumps(artifact), encoding="utf-8")
             with patch.object(pr_review, "snapshot", return_value=data), patch.object(pr_review, "gh") as write:
                 pr_review.verify_and_apply(12, str(path))
-        payload = write.call_args.kwargs["payload"]
-        self.assertEqual(payload, {"labels": ["bug", "enhancement"], "milestone": 2})
+        write.assert_called_once_with(
+            ["repos/owner/repo/issues/12/labels", "-X", "POST", "--input", "-"],
+            payload={"labels": ["enhancement"]},
+        )
 
     def test_model_evidence_must_name_a_changed_file_and_quote_diff(self):
         data = {
@@ -368,6 +546,8 @@ class PRReviewTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(pr_review.ReviewError, "outside the live repository taxonomy"):
             run_answer({**base, "labels": ["unknown"]})
+        with self.assertRaisesRegex(pr_review.ReviewError, "labels contain duplicates"):
+            run_answer({**base, "labels": ["bug", "bug"]})
         with self.assertRaisesRegex(pr_review.ReviewError, "outside the live open milestones"):
             run_answer({**base, "milestone": 99})
         abstained = run_answer({**base, "confidence": "low"})

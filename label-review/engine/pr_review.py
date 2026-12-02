@@ -27,10 +27,21 @@ class ReviewError(Exception):
     pass
 
 
+class ModelResponseError(Exception):
+    """A malformed provider envelope that may be retried once."""
+
+
 def gh(args, payload=None, text=False):
-    proc = subprocess.run(
-        ["gh", "api", *args], input=json.dumps(payload) if payload is not None else None, capture_output=True, text=True
-    )
+    try:
+        proc = subprocess.run(
+            ["gh", "api", *args],
+            input=json.dumps(payload) if payload is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ReviewError("GitHub API request timed out") from exc
     if proc.returncode:
         raise ReviewError("GitHub API request failed: " + (proc.stderr or proc.stdout)[:500])
     return proc.stdout if text else json.loads(proc.stdout)
@@ -125,23 +136,93 @@ def ask_model(data):
             "json_schema": {"name": "pr_triage", "strict": True, "schema": schema},
         },
     }
-    request = urllib.request.Request(
-        URL,
-        data=json.dumps(payload).encode(),
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "X-Title": "cuda-pr-review"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=45) as response:
+
+    def request_content(request_payload):
+        model_request = urllib.request.Request(
+            URL,
+            data=json.dumps(request_payload).encode(),
+            headers={
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+                "X-Title": "cuda-pr-review",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(model_request, timeout=45) as response:
             result = json.loads(response.read().decode())
-        raw = result["choices"][0]["message"]["content"]
-        answer = json.loads(raw)
+        if not isinstance(result, dict):
+            raise ModelResponseError("model response was not a JSON object")
+        choices = result.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ModelResponseError("model response did not contain a choice")
+        message = choices[0].get("message")
+        if not isinstance(message, dict):
+            raise ModelResponseError("model response did not contain a message")
+        if isinstance(message.get("parsed"), dict):
+            return json.dumps(message["parsed"])
+        raw = message.get("content")
+        if isinstance(raw, list):
+            raw = "".join(
+                item.get("text", "") for item in raw if isinstance(item, dict) and isinstance(item.get("text"), str)
+            )
+        if raw is None:
+            return ""
+        if not isinstance(raw, str):
+            raise ModelResponseError("model response content had an unsupported type")
+        return raw
+
+    raw = ""
+    try:
+        try:
+            raw = request_content(payload)
+            answer = json.loads(raw)
+        except (json.JSONDecodeError, ModelResponseError):
+            retry_payload = dict(payload)
+            retry_payload["response_format"] = {"type": "json_object"}
+            retry_payload["messages"] = [
+                {
+                    "role": "system",
+                    "content": SYSTEM + " Return exactly one valid JSON object and no Markdown.",
+                },
+                payload["messages"][1],
+            ]
+            try:
+                raw = request_content(retry_payload)
+                answer = json.loads(raw)
+            except (json.JSONDecodeError, ModelResponseError) as exc:
+                raise ReviewError(
+                    "model response remained malformed after one same-model retry " + f"(response length: {len(raw)})"
+                ) from exc
     except urllib.error.HTTPError as exc:
         raise ReviewError(f"OpenRouter request failed with HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:
         raise ReviewError(f"OpenRouter connection failed: {exc.reason}") from exc
     except (KeyError, IndexError, TypeError, ValueError, UnicodeDecodeError) as exc:
         raise ReviewError("model response was invalid: " + type(exc).__name__) from exc
+    required_fields = {"labels", "milestone", "confidence", "rationale", "evidence"}
+    if not isinstance(answer, dict) or set(answer) != required_fields:
+        raise ReviewError("model response JSON does not match the required object shape")
+    if not isinstance(answer["labels"], list) or not all(isinstance(label, str) for label in answer["labels"]):
+        raise ReviewError("model response labels must be an array of strings")
+    if len(answer["labels"]) != len(set(answer["labels"])):
+        raise ReviewError("model response labels contain duplicates")
+    if answer["milestone"] is not None and type(answer["milestone"]) is not int:
+        raise ReviewError("model response milestone must be an integer or null")
+    if answer["confidence"] not in {"low", "medium", "high"}:
+        raise ReviewError("model response confidence is invalid")
+    if not isinstance(answer["rationale"], str) or len(answer["rationale"]) > 500:
+        raise ReviewError("model response rationale is invalid")
+    evidence = answer["evidence"]
+    if not isinstance(evidence, list) or not 1 <= len(evidence) <= 8:
+        raise ReviewError("model response evidence must contain between one and eight items")
+    if any(
+        not isinstance(item, dict)
+        or set(item) != {"file", "quote"}
+        or not isinstance(item["file"], str)
+        or not isinstance(item["quote"], str)
+        for item in evidence
+    ):
+        raise ReviewError("model response evidence items are malformed")
     allowed_labels = set(data["known_labels"])
     allowed_milestones = {x["number"] for x in data["milestones"]}
     if not set(answer["labels"]) <= allowed_labels:
@@ -261,11 +342,23 @@ def verify_proposal(number, artifact_path):
 
 def verify_and_apply(number, artifact_path):
     data, artifact = load_and_verify_proposal(number, artifact_path)
-    final_labels = sorted(set(data["labels"]) | set(artifact["add_labels"]))
-    patch = {"labels": final_labels}
-    if artifact["milestone"] is not None:
-        patch["milestone"] = artifact["milestone"]
-    gh(["repos/" + data["repo"] + "/issues/" + str(number), "-X", "PATCH", "--input", "-"], payload=patch)
+    repo = data["repo"]
+    issue_path = "repos/" + repo + "/issues/" + str(number)
+
+    # Add only the approved labels. The additive endpoint preserves labels
+    # added by people after the verification snapshot.
+    additions = artifact["add_labels"]
+    if additions:
+        gh([issue_path + "/labels", "-X", "POST", "--input", "-"], payload={"labels": additions})
+
+    # Re-read the milestone immediately before changing it. GitHub does not
+    # offer a conditional milestone update, so abort if the reviewed value moved.
+    if artifact["milestone"] is not None and artifact["milestone"] != artifact["current_milestone"]:
+        current = gh(["repos/" + repo + "/pulls/" + str(number)])
+        current_milestone = (current.get("milestone") or {}).get("number")
+        if current_milestone != artifact["current_milestone"]:
+            raise ReviewError("PR milestone changed before apply; no milestone update was made")
+        gh([issue_path, "-X", "PATCH", "--input", "-"], payload={"milestone": artifact["milestone"]})
     print("Applied approved PR metadata proposal.")
 
 
