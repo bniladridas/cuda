@@ -176,8 +176,8 @@ Until a GPU run has been performed, there are no recorded results in this
 repository. [`docs/kaggle-run.md`](docs/kaggle-run.md) is the manual procedure
 for performing one on a free Kaggle GPU session and capturing the evidence.
 
-Correctness runs before any timing. Each size is then warmed up once and
-measured with replicated batches:
+Correctness runs before any timing. By default, each size is warmed up
+with 20 discarded launches, then measured with replicated batches:
 
 ```mermaid
 flowchart LR
