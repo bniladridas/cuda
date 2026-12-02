@@ -188,6 +188,28 @@ def ask_model(data):
         raise ReviewError(f"OpenRouter connection failed: {exc.reason}") from exc
     except (KeyError, IndexError, TypeError, ValueError, UnicodeDecodeError) as exc:
         raise ReviewError("model response was invalid: " + type(exc).__name__) from exc
+    required_fields = {"labels", "milestone", "confidence", "rationale", "evidence"}
+    if not isinstance(answer, dict) or set(answer) != required_fields:
+        raise ReviewError("model response JSON does not match the required object shape")
+    if not isinstance(answer["labels"], list) or not all(isinstance(label, str) for label in answer["labels"]):
+        raise ReviewError("model response labels must be an array of strings")
+    if answer["milestone"] is not None and type(answer["milestone"]) is not int:
+        raise ReviewError("model response milestone must be an integer or null")
+    if answer["confidence"] not in {"low", "medium", "high"}:
+        raise ReviewError("model response confidence is invalid")
+    if not isinstance(answer["rationale"], str) or len(answer["rationale"]) > 500:
+        raise ReviewError("model response rationale is invalid")
+    evidence = answer["evidence"]
+    if not isinstance(evidence, list) or not 1 <= len(evidence) <= 8:
+        raise ReviewError("model response evidence must contain between one and eight items")
+    if any(
+        not isinstance(item, dict)
+        or set(item) != {"file", "quote"}
+        or not isinstance(item["file"], str)
+        or not isinstance(item["quote"], str)
+        for item in evidence
+    ):
+        raise ReviewError("model response evidence items are malformed")
     allowed_labels = set(data["known_labels"])
     allowed_milestones = {x["number"] for x in data["milestones"]}
     if not set(answer["labels"]) <= allowed_labels:
