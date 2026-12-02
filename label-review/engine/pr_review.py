@@ -27,6 +27,10 @@ class ReviewError(Exception):
     pass
 
 
+class ModelResponseError(Exception):
+    """A malformed provider envelope that may be retried once."""
+
+
 def gh(args, payload=None, text=False):
     try:
         proc = subprocess.run(
@@ -147,13 +151,13 @@ def ask_model(data):
         with urllib.request.urlopen(model_request, timeout=45) as response:
             result = json.loads(response.read().decode())
         if not isinstance(result, dict):
-            raise ReviewError("model response was not a JSON object")
+            raise ModelResponseError("model response was not a JSON object")
         choices = result.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-            raise ReviewError("model response did not contain a choice")
+            raise ModelResponseError("model response did not contain a choice")
         message = choices[0].get("message")
         if not isinstance(message, dict):
-            raise ReviewError("model response did not contain a message")
+            raise ModelResponseError("model response did not contain a message")
         if isinstance(message.get("parsed"), dict):
             return json.dumps(message["parsed"])
         raw = message.get("content")
@@ -164,7 +168,7 @@ def ask_model(data):
         if raw is None:
             return ""
         if not isinstance(raw, str):
-            raise ReviewError("model response content had an unsupported type")
+            raise ModelResponseError("model response content had an unsupported type")
         return raw
 
     raw = ""
@@ -172,7 +176,7 @@ def ask_model(data):
         try:
             raw = request_content(payload)
             answer = json.loads(raw)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, ModelResponseError):
             retry_payload = dict(payload)
             retry_payload["response_format"] = {"type": "json_object"}
             retry_payload["messages"] = [
@@ -185,9 +189,9 @@ def ask_model(data):
             try:
                 raw = request_content(retry_payload)
                 answer = json.loads(raw)
-            except json.JSONDecodeError as exc:
+            except (json.JSONDecodeError, ModelResponseError) as exc:
                 raise ReviewError(
-                    "model response remained invalid JSON after one same-model retry "
+                    "model response remained malformed after one same-model retry "
                     + f"(response length: {len(raw)})"
                 ) from exc
     except urllib.error.HTTPError as exc:
