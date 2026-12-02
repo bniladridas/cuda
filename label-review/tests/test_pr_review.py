@@ -241,7 +241,16 @@ class PRReviewTests(unittest.TestCase):
             path.write_text(json.dumps(artifact), encoding="utf-8")
             with (
                 patch.object(pr_review, "snapshot", return_value=data),
-                patch.object(pr_review, "gh", side_effect=[{"milestone": {"number": 2}}, None, None]) as gh,
+                patch.object(
+                    pr_review,
+                    "gh",
+                    side_effect=[
+                        {"milestone": {"number": 2}},
+                        None,
+                        {"milestone": {"number": 2}},
+                        None,
+                    ],
+                ) as gh,
             ):
                 pr_review.verify_and_apply(12, str(path))
 
@@ -251,7 +260,8 @@ class PRReviewTests(unittest.TestCase):
             ["repos/owner/repo/issues/12/labels", "-X", "POST", "--input", "-"],
         )
         self.assertEqual(gh.call_args_list[1].kwargs["payload"], {"labels": ["enhancement"]})
-        self.assertEqual(gh.call_args_list[2].kwargs["payload"], {"milestone": 3})
+        self.assertEqual(gh.call_args_list[2].args[0], ["repos/owner/repo/pulls/12"])
+        self.assertEqual(gh.call_args_list[3].kwargs["payload"], {"milestone": 3})
 
     def test_missing_provider_key_fails_without_fallback(self):
         data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
