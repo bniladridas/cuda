@@ -125,12 +125,6 @@ def ask_model(data):
             "json_schema": {"name": "pr_triage", "strict": True, "schema": schema},
         },
     }
-    request = urllib.request.Request(
-        URL,
-        data=json.dumps(payload).encode(),
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "X-Title": "cuda-pr-review"},
-        method="POST",
-    )
     def request_content(request_payload):
         model_request = urllib.request.Request(
             URL,
@@ -144,6 +138,8 @@ def ask_model(data):
         )
         with urllib.request.urlopen(model_request, timeout=45) as response:
             result = json.loads(response.read().decode())
+        if not isinstance(result, dict):
+            raise ReviewError("model response was not a JSON object")
         choices = result.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise ReviewError("model response did not contain a choice")
@@ -159,8 +155,10 @@ def ask_model(data):
                 for item in raw
                 if isinstance(item, dict) and isinstance(item.get("text"), str)
             )
-        if not isinstance(raw, str) or not raw.strip():
-            raise ReviewError("model response did not contain text JSON")
+        if raw is None:
+            return ""
+        if not isinstance(raw, str):
+            raise ReviewError("model response content had an unsupported type")
         return raw
 
     try:
