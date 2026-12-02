@@ -75,6 +75,28 @@ class PRReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(pr_review.ReviewError, r"HTTP 429"):
                 pr_review.ask_model(data)
 
+    def test_json_object_with_wrong_shape_fails_closed(self):
+        data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"choices": [{"message": {"content": json.dumps({"labels": []})}}]}).encode()
+
+        with (
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "test"}),
+            patch.object(pr_review.urllib.request, "urlopen", return_value=FakeResponse()) as request,
+        ):
+            with self.assertRaisesRegex(pr_review.ReviewError, "required object shape"):
+                pr_review.ask_model(data)
+
+        request.assert_called_once()
+
     def test_malformed_model_json_retries_once_with_json_object(self):
         data = {
             "known_labels": ["bug"],
