@@ -233,7 +233,7 @@ class PRReviewTests(unittest.TestCase):
             "metadata": pr_review.digest({"labels": ["bug"], "milestone": 2}),
             "current_labels": ["bug"],
             "current_milestone": 2,
-            "add_labels": [],
+            "add_labels": ["enhancement"],
             "milestone": 3,
         }
         with tempfile.TemporaryDirectory() as directory:
@@ -241,21 +241,71 @@ class PRReviewTests(unittest.TestCase):
             path.write_text(json.dumps(artifact), encoding="utf-8")
             with (
                 patch.object(pr_review, "snapshot", return_value=data),
-                patch.object(pr_review, "gh", side_effect=[{"milestone": {"number": 2}}, None]) as gh,
+                patch.object(pr_review, "gh", side_effect=[{"milestone": {"number": 2}}, None, None]) as gh,
             ):
                 pr_review.verify_and_apply(12, str(path))
 
         self.assertEqual(gh.call_args_list[0].args[0], ["repos/owner/repo/pulls/12"])
         self.assertEqual(
-            gh.call_args_list[1].kwargs["payload"],
-            {"milestone": 3},
+            gh.call_args_list[1].args[0],
+            ["repos/owner/repo/issues/12/labels", "-X", "POST", "--input", "-"],
         )
+        self.assertEqual(gh.call_args_list[1].kwargs["payload"], {"labels": ["enhancement"]})
+        self.assertEqual(gh.call_args_list[2].kwargs["payload"], {"milestone": 3})
 
     def test_missing_provider_key_fails_without_fallback(self):
         data = {"known_labels": [], "milestones": [], "title": "", "body": "", "files": [], "diff": ""}
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(pr_review.ReviewError, "no fallback provider"):
                 pr_review.ask_model(data)
+
+    def test_changed_milestone_aborts_before_label_write(self):
+        data = {
+            "repo": "owner/repo",
+            "number": 12,
+            "title": "title",
+            "body": "body",
+            "head_sha": "a" * 40,
+            "base_sha": "b" * 40,
+            "diff": "diff",
+            "files": [{"filename": "src/a.py", "status": "modified", "additions": 1, "deletions": 0}],
+            "labels": ["bug"],
+            "milestone": 2,
+            "known_labels": ["bug", "enhancement"],
+            "milestones": [{"number": 2, "title": "Current"}, {"number": 3, "title": "Next"}],
+        }
+        identity = pr_review.digest(
+            {
+                "title": data["title"],
+                "body": data["body"],
+                "head_sha": data["head_sha"],
+                "base_sha": data["base_sha"],
+                "diff": data["diff"],
+                "files": data["files"],
+            }
+        )
+        artifact = {
+            "version": 1,
+            "repo": "owner/repo",
+            "number": 12,
+            "identity": identity,
+            "metadata": pr_review.digest({"labels": ["bug"], "milestone": 2}),
+            "current_labels": ["bug"],
+            "current_milestone": 2,
+            "add_labels": ["enhancement"],
+            "milestone": 3,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "proposal.json"
+            path.write_text(json.dumps(artifact), encoding="utf-8")
+            with (
+                patch.object(pr_review, "snapshot", return_value=data),
+                patch.object(pr_review, "gh", return_value={"milestone": {"number": 3}}) as gh,
+            ):
+                with self.assertRaisesRegex(pr_review.ReviewError, "no metadata was changed"):
+                    pr_review.verify_and_apply(12, str(path))
+
+        gh.assert_called_once_with(["repos/owner/repo/pulls/12"])
 
     def test_stale_diff_aborts_before_write(self):
         data = {
