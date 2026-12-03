@@ -75,6 +75,11 @@ class ReadinessPolicyTests(unittest.TestCase):
     def test_invalid_repository_path_fails_closed(self):
         self.assert_invalid_policy({"required_docs": ["../outside.md"]}, "normalized relative")
 
+    def test_backslash_and_non_normalized_paths_fail_closed(self):
+        for path in ("docs\\private.md", "docs//guide.md", "docs/./guide.md"):
+            with self.subTest(path=path):
+                self.assert_invalid_policy({"required_docs": [path]}, "normalized relative")
+
     def test_boolean_flags_require_actual_booleans(self):
         for field in (
             "block_on_health_warnings",
