@@ -65,6 +65,8 @@ def summarize_report(report: dict, *, environ=None, opener=urlopen) -> dict:
             data = json.loads(response.read().decode("utf-8"))
     except (OSError, ValueError, URLError) as exc:
         raise ModelSummaryError(f"model summary request failed: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ModelSummaryError("model provider returned an unsupported response")
     try:
         choice = data["choices"][0]
         summary = choice["message"]["content"]
