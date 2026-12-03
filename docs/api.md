@@ -95,7 +95,7 @@ operation, including copies and synchronization.
 `launch_gemm_fp32(a, b, c, m, n, k, stream)` computes row-major
 `C[M,N] = A[M,K] * B[K,N]` using 16x16 shared-memory tiles. Partial edge
 tiles are masked. Zero dimensions are no-ops. For positive dimensions, the
-launcher checks that the element counts for A, B, and C fit in `size_t`, and
+launcher checks that the element and byte counts for A, B, and C fit in `size_t`, and
 that the derived grid fits CUDA's grid-x and grid-y limits, before enqueueing
 the kernel. Invalid dimensions trigger the library's fail-fast
 `cudaErrorInvalidValue` check. The kernel uses `size_t` for row and column
