@@ -90,6 +90,19 @@ The example initializes its inputs and prints one result after synchronization.
 A complete application should verify the full output and check every CUDA
 operation, including copies and synchronization.
 
+## FP32 matrix multiplication
+
+`launch_gemm_fp32(a, b, c, m, n, k, stream)` computes row-major
+`C[M,N] = A[M,K] * B[K,N]` using 16x16 shared-memory tiles. Partial edge
+tiles are masked. Zero dimensions are no-ops. For positive dimensions, the
+launcher checks that the element counts for A, B, and C fit in `size_t`, and
+that the derived grid fits CUDA's grid-x and grid-y limits, before enqueueing
+the kernel. Invalid dimensions trigger the library's fail-fast
+`cudaErrorInvalidValue` check. The kernel uses `size_t` for row and column
+index calculations. The launch is asynchronous and follows the stream and
+error-reporting contract above. GPU runtime validation remains pending NVIDIA
+hardware.
+
 ## Row-wise softmax
 
 `launch_softmax(input, output, rows, columns, stream)` accepts contiguous
