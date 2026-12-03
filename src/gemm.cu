@@ -27,10 +27,8 @@ __global__ void gemm_fp32_tiled_kernel(const float* __restrict__ a,
     const std::size_t a_col = tile * kTile + threadIdx.x;
     const std::size_t b_row = tile * kTile + threadIdx.y;
 
-    tile_a[threadIdx.y][threadIdx.x] =
-        (row < m && a_col < k) ? a[row * k + a_col] : 0.0f;
-    tile_b[threadIdx.y][threadIdx.x] =
-        (b_row < k && col < n) ? b[b_row * n + col] : 0.0f;
+    tile_a[threadIdx.y][threadIdx.x] = (row < m && a_col < k) ? a[row * k + a_col] : 0.0f;
+    tile_b[threadIdx.y][threadIdx.x] = (b_row < k && col < n) ? b[b_row * n + col] : 0.0f;
 
     __syncthreads();
     for (int inner = 0; inner < kTile; ++inner) {
