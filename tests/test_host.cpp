@@ -86,6 +86,8 @@ void check_gemm_launch_geometry() {
               "B element-count overflow accepted");
   host::check(!make_gemm_grid(kSizeMax, 2, 1, &grid), kTest,
               "C element-count overflow accepted");
+  host::check(!make_gemm_grid(1, 1, kSizeMax / sizeof(float) + 1, &grid), kTest,
+              "A byte-count overflow accepted");
   host::check(!make_gemm_grid(1, 1, 1, nullptr), kTest,
               "null GEMM geometry output accepted");
 }
