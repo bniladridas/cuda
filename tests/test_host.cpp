@@ -55,7 +55,6 @@ void check_gemm_reference() {
   host::check(one.size() == 1 && one[0] == 6.0f, kTest, "GEMM scalar case");
 }
 
-
 void check_gemm_launch_geometry() {
   using cuda_kernels::detail::GemmGrid;
   using cuda_kernels::detail::kGemmMaxGridX;
