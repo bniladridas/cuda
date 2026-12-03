@@ -12,9 +12,7 @@ POLICY_BOOLEAN_FIELDS = (
     "require_benchmark_evidence",
     "require_version_consistency",
 )
-ALLOWED_POLICY_FIELDS = frozenset(
-    {"required_kinds", "required_docs", *POLICY_BOOLEAN_FIELDS}
-)
+ALLOWED_POLICY_FIELDS = frozenset({"required_kinds", "required_docs", *POLICY_BOOLEAN_FIELDS})
 
 
 def _artifact_check(state, reason):
@@ -52,7 +50,12 @@ def _validate_policy(policy):
         return None, "required_docs must not contain duplicates"
     for path in required_docs:
         parsed = PurePosixPath(path)
-        if parsed.is_absolute() or "\\" in path or parsed.as_posix() != path or any(part in {".", ".."} for part in parsed.parts):
+        if (
+            parsed.is_absolute()
+            or "\\" in path
+            or parsed.as_posix() != path
+            or any(part in {".", ".."} for part in parsed.parts)
+        ):
             return None, "required_docs must contain normalized relative repository paths"
 
     for field in POLICY_BOOLEAN_FIELDS:
