@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "cuda_kernels/gemm.cuh"
+#include "gemm_launch_config.h"
 #include "cuda_kernels/layernorm.cuh"
 #include "cuda_kernels/reduce.cuh"
 #include "cuda_kernels/vecadd.cuh"
@@ -52,6 +53,42 @@ void check_gemm_reference() {
               "GEMM row-major reference values");
   const auto one = host::gemm_fp32_reference({2.0f}, {3.0f}, 1, 1, 1);
   host::check(one.size() == 1 && one[0] == 6.0f, kTest, "GEMM scalar case");
+}
+
+void check_gemm_launch_geometry() {
+  using cuda_kernels::detail::GemmGrid;
+  using cuda_kernels::detail::kGemmMaxGridX;
+  using cuda_kernels::detail::kGemmMaxGridY;
+  using cuda_kernels::detail::kGemmTileSize;
+  using cuda_kernels::detail::make_gemm_grid;
+
+  GemmGrid grid{};
+  host::check(make_gemm_grid(1, 1, 1, &grid) && grid.x == 1 && grid.y == 1, kTest,
+              "single-tile GEMM grid");
+  host::check(make_gemm_grid(17, 33, 7, &grid) && grid.x == 3 && grid.y == 2, kTest,
+              "partial-tile GEMM grid");
+  host::check(make_gemm_grid(kGemmMaxGridY * kGemmTileSize, 1, 1, &grid) &&
+                  grid.y == kGemmMaxGridY,
+              kTest, "maximum grid-y boundary rejected");
+  host::check(!make_gemm_grid(kGemmMaxGridY * kGemmTileSize + 1, 1, 1, &grid), kTest,
+              "grid-y overflow accepted");
+  host::check(make_gemm_grid(1, kGemmMaxGridX * kGemmTileSize, 1, &grid) &&
+                  grid.x == kGemmMaxGridX,
+              kTest, "maximum grid-x boundary rejected");
+  host::check(!make_gemm_grid(1, kGemmMaxGridX * kGemmTileSize + 1, 1, &grid), kTest,
+              "grid-x overflow accepted");
+
+  constexpr std::size_t kSizeMax = std::numeric_limits<std::size_t>::max();
+  host::check(!make_gemm_grid(kSizeMax, 1, 2, &grid), kTest,
+              "A element-count overflow accepted");
+  host::check(!make_gemm_grid(1, 2, kSizeMax, &grid), kTest,
+              "B element-count overflow accepted");
+  host::check(!make_gemm_grid(kSizeMax, 2, 1, &grid), kTest,
+              "C element-count overflow accepted");
+  host::check(!make_gemm_grid(1, 1, kSizeMax / sizeof(float) + 1, &grid), kTest,
+              "A byte-count overflow accepted");
+  host::check(!make_gemm_grid(1, 1, 1, nullptr), kTest,
+              "null GEMM geometry output accepted");
 }
 
 void check_sum_reference() {
@@ -134,6 +171,7 @@ int main() {
   check_rel_error();
   check_vecadd_reference();
   check_gemm_reference();
+  check_gemm_launch_geometry();
   check_sum_reference();
   check_random_floats();
   check_softmax_reference();
