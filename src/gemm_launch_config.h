@@ -26,6 +26,11 @@ constexpr bool make_gemm_grid(std::size_t m, std::size_t n, std::size_t k,
   if (m > kSizeMax / k || k > kSizeMax / n || m > kSizeMax / n) {
     return false;
   }
+  constexpr std::size_t kMaxFloatElements = kSizeMax / sizeof(float);
+  if (m * k > kMaxFloatElements || k * n > kMaxFloatElements ||
+      m * n > kMaxFloatElements) {
+    return false;
+  }
 
   const std::size_t grid_x = n / kGemmTileSize + (n % kGemmTileSize != 0);
   const std::size_t grid_y = m / kGemmTileSize + (m % kGemmTileSize != 0);
