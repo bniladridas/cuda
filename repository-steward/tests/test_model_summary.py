@@ -37,6 +37,17 @@ class ModelSummaryTests(unittest.TestCase):
                 }
             )
 
+    def test_non_object_provider_responses_raise_model_summary_error(self):
+        env = {
+            "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
+            "STEWARD_MODEL_NAME": "configured-model",
+            "STEWARD_MODEL_API_KEY": "secret",
+        }
+        for payload in ([], "unexpected", None, 42):
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ModelSummaryError, "unsupported response"):
+                    summarize_report({}, environ=env, opener=lambda request, timeout: FakeResponse(payload))
+
     def test_summary_is_advisory_and_has_no_authority(self):
         env = {
             "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
