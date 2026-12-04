@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from engine.github_snapshot import (
     criteria_from_body,
     issue_dependencies,
     load_benchmark_results,
+    load_repository_files,
     load_version_evidence,
     pull_request_review_decision,
     run_gh,
@@ -269,6 +271,45 @@ text
             return SimpleNamespace(returncode=1, stdout="", stderr="denied")
 
         self.assertEqual(pull_request_review_decision("example/repo", 12, runner=denied), "unknown")
+
+
+    def assert_tracked_symlink_rejected(self, target_kind):
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary_root = Path(temporary)
+            root = temporary_root / "repo"
+            docs = root / "docs"
+            docs.mkdir(parents=True)
+            link = docs / "linked.md"
+            if target_kind == "in_repository":
+                target = docs / "target.md"
+                target.write_text("repository content", encoding="utf-8")
+            elif target_kind == "outside_repository":
+                target = temporary_root / "outside.md"
+                target.write_text("outside content", encoding="utf-8")
+            else:
+                target = docs / "missing.md"
+            link.symlink_to(target)
+            subprocess.run(
+                ["git", "init", str(root)],
+                capture_output=True,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(root), "add", "--all"],
+                capture_output=True,
+                check=True,
+            )
+            with self.assertRaisesRegex(SnapshotError, "symlink"):
+                load_repository_files(root)
+
+    def test_tracked_symlink_to_in_repository_file_is_rejected(self):
+        self.assert_tracked_symlink_rejected("in_repository")
+
+    def test_tracked_symlink_to_outside_file_is_rejected(self):
+        self.assert_tracked_symlink_rejected("outside_repository")
+
+    def test_tracked_dangling_symlink_is_rejected(self):
+        self.assert_tracked_symlink_rejected("dangling")
 
 
 if __name__ == "__main__":
