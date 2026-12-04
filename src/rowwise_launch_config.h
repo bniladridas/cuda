@@ -12,8 +12,7 @@ constexpr std::size_t kRowwiseMaxGridX = 2147483647ULL;
 // Zero dimensions are handled as no-ops by the public launchers.
 constexpr bool make_rowwise_launch_grid(std::size_t rows, std::size_t columns,
                                         unsigned int* grid_x) noexcept {
-  if (grid_x == nullptr || rows == 0 || columns == 0 ||
-      rows > kRowwiseMaxGridX) {
+  if (grid_x == nullptr || rows == 0 || columns == 0 || rows > kRowwiseMaxGridX) {
     return false;
   }
 

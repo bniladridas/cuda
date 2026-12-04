@@ -92,7 +92,6 @@ void check_gemm_launch_geometry() {
               "null GEMM geometry output accepted");
 }
 
-
 void check_rowwise_launch_geometry() {
   using cuda_kernels::detail::kRowwiseMaxGridX;
   using cuda_kernels::detail::make_rowwise_launch_grid;
@@ -109,8 +108,8 @@ void check_rowwise_launch_geometry() {
   constexpr std::size_t kSizeMax = std::numeric_limits<std::size_t>::max();
   host::check(!make_rowwise_launch_grid(2, kSizeMax / 2 + 1, &grid_x), kTest,
               "row-major element-count overflow accepted");
-  host::check(!make_rowwise_launch_grid(1, kSizeMax / sizeof(float) + 1, &grid_x),
-              kTest, "FP32 byte-count overflow accepted");
+  host::check(!make_rowwise_launch_grid(1, kSizeMax / sizeof(float) + 1, &grid_x), kTest,
+              "FP32 byte-count overflow accepted");
   host::check(!make_rowwise_launch_grid(1, 1, nullptr), kTest,
               "null row-wise grid output accepted");
 }

@@ -105,10 +105,11 @@ void launch_softmax(const float* input, float* output, std::size_t rows,
     return;
   }
   unsigned int grid_x = 0;
-  CUDA_CHECK(detail::make_rowwise_launch_grid(rows, columns, &grid_x) ? cudaSuccess
-                                                                      : cudaErrorInvalidValue);
-  softmax_rows_kernel<<<grid_x, kBlockSize, 0,
-                        reinterpret_cast<cudaStream_t>(stream)>>>(input, output, columns);
+  CUDA_CHECK(detail::make_rowwise_launch_grid(rows, columns, &grid_x)
+                 ? cudaSuccess
+                 : cudaErrorInvalidValue);
+  softmax_rows_kernel<<<grid_x, kBlockSize, 0, reinterpret_cast<cudaStream_t>(stream)>>>(
+      input, output, columns);
   CUDA_CHECK_LAST_ERROR();
 }
 

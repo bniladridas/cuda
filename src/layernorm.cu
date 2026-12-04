@@ -90,8 +90,9 @@ void launch_layernorm_fp32(const float* input, const float* gamma, const float* 
   CUDA_CHECK(detail::is_valid_layernorm_epsilon(epsilon) ? cudaSuccess
                                                          : cudaErrorInvalidValue);
   unsigned int grid_x = 0;
-  CUDA_CHECK(detail::make_rowwise_launch_grid(rows, features, &grid_x) ? cudaSuccess
-                                                                       : cudaErrorInvalidValue);
+  CUDA_CHECK(detail::make_rowwise_launch_grid(rows, features, &grid_x)
+                 ? cudaSuccess
+                 : cudaErrorInvalidValue);
   layernorm_rows_kernel<<<grid_x, kBlockSize, 0,
                           reinterpret_cast<cudaStream_t>(stream)>>>(
       input, gamma, beta, output, features, epsilon);
