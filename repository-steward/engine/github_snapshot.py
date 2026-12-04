@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import stat
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -129,6 +130,7 @@ def load_repository_files(root: Path) -> dict[str, str]:
         )
     except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
         raise SnapshotError(f"cannot list tracked repository files: {exc}") from exc
+    repository_root = root.resolve()
     result = {}
     for relative in tracked:
         basename = Path(relative).name.lower()
@@ -143,8 +145,23 @@ def load_repository_files(root: Path) -> dict[str, str]:
             continue
         path = root / relative
         try:
-            if path.is_file() and path.stat().st_size <= 1_000_000:
+            current = root
+            for part in Path(relative).parts:
+                current = current / part
+                if current.is_symlink():
+                    raise SnapshotError(f"tracked path is a symlink: {relative}")
+            resolved = path.resolve(strict=True)
+            try:
+                resolved.relative_to(repository_root)
+            except ValueError as exc:
+                raise SnapshotError(f"tracked path resolves outside the repository: {relative}") from exc
+            metadata = path.lstat()
+            if not stat.S_ISREG(metadata.st_mode):
+                raise SnapshotError(f"tracked path is not a regular file: {relative}")
+            if metadata.st_size <= 1_000_000:
                 result[relative] = path.read_text(encoding="utf-8")
+        except SnapshotError:
+            raise
         except (OSError, UnicodeError):
             continue
     return result
