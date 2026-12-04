@@ -272,7 +272,6 @@ text
 
         self.assertEqual(pull_request_review_decision("example/repo", 12, runner=denied), "unknown")
 
-
     def assert_tracked_symlink_rejected(self, target_kind):
         with tempfile.TemporaryDirectory() as temporary:
             temporary_root = Path(temporary)
