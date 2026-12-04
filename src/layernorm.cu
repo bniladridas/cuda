@@ -5,6 +5,7 @@
 #include <cuda_runtime.h>
 
 #include "cuda_check.h"
+#include "rowwise_launch_config.h"
 
 namespace cuda_kernels {
 namespace {
@@ -88,7 +89,11 @@ void launch_layernorm_fp32(const float* input, const float* gamma, const float* 
   }
   CUDA_CHECK(detail::is_valid_layernorm_epsilon(epsilon) ? cudaSuccess
                                                          : cudaErrorInvalidValue);
-  layernorm_rows_kernel<<<static_cast<unsigned int>(rows), kBlockSize, 0,
+  unsigned int grid_x = 0;
+  CUDA_CHECK(detail::make_rowwise_launch_grid(rows, features, &grid_x)
+                 ? cudaSuccess
+                 : cudaErrorInvalidValue);
+  layernorm_rows_kernel<<<grid_x, kBlockSize, 0,
                           reinterpret_cast<cudaStream_t>(stream)>>>(
       input, gamma, beta, output, features, epsilon);
   CUDA_CHECK_LAST_ERROR();

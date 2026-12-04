@@ -10,6 +10,7 @@
 
 #include "cuda_kernels/gemm.cuh"
 #include "gemm_launch_config.h"
+#include "rowwise_launch_config.h"
 #include "cuda_kernels/layernorm.cuh"
 #include "cuda_kernels/reduce.cuh"
 #include "cuda_kernels/vecadd.cuh"
@@ -89,6 +90,28 @@ void check_gemm_launch_geometry() {
               "A byte-count overflow accepted");
   host::check(!make_gemm_grid(1, 1, 1, nullptr), kTest,
               "null GEMM geometry output accepted");
+}
+
+void check_rowwise_launch_geometry() {
+  using cuda_kernels::detail::kRowwiseMaxGridX;
+  using cuda_kernels::detail::make_rowwise_launch_grid;
+
+  unsigned int grid_x = 0;
+  host::check(make_rowwise_launch_grid(1, 1, &grid_x) && grid_x == 1, kTest,
+              "single-row launch grid");
+  host::check(make_rowwise_launch_grid(kRowwiseMaxGridX, 1, &grid_x) &&
+                  grid_x == kRowwiseMaxGridX,
+              kTest, "maximum grid-x boundary rejected");
+  host::check(!make_rowwise_launch_grid(kRowwiseMaxGridX + 1, 1, &grid_x), kTest,
+              "grid-x overflow accepted");
+
+  constexpr std::size_t kSizeMax = std::numeric_limits<std::size_t>::max();
+  host::check(!make_rowwise_launch_grid(2, kSizeMax / 2 + 1, &grid_x), kTest,
+              "row-major element-count overflow accepted");
+  host::check(!make_rowwise_launch_grid(1, kSizeMax / sizeof(float) + 1, &grid_x), kTest,
+              "FP32 byte-count overflow accepted");
+  host::check(!make_rowwise_launch_grid(1, 1, nullptr), kTest,
+              "null row-wise grid output accepted");
 }
 
 void check_sum_reference() {
@@ -172,6 +195,7 @@ int main() {
   check_vecadd_reference();
   check_gemm_reference();
   check_gemm_launch_geometry();
+  check_rowwise_launch_geometry();
   check_sum_reference();
   check_random_floats();
   check_softmax_reference();
