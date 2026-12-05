@@ -14,6 +14,9 @@ from pathlib import Path
 ISSUE_REF = re.compile(r"(?<![\w/])#(\d+)\b")
 DEPENDENCY_REF = re.compile(r"\b(?:depends on|blocked by|requires|dependency on)\s+#?(\d+)\b", re.I)
 CRITERIA = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)(?:\[[ xX]\]\s*)?(.+?)\s*$")
+MAX_SNAPSHOT_FILE_BYTES = 1_000_000
+MAX_SNAPSHOT_TOTAL_BYTES = 10_000_000
+MAX_SNAPSHOT_FILES = 500
 
 
 class SnapshotError(RuntimeError):
@@ -132,6 +135,8 @@ def load_repository_files(root: Path) -> dict[str, str]:
         raise SnapshotError(f"cannot list tracked repository files: {exc}") from exc
     repository_root = root.resolve()
     result = {}
+    eligible_file_count = 0
+    total_input_bytes = 0
     for relative in tracked:
         basename = Path(relative).name.lower()
         is_guidance = relative.lower().endswith(".md")
@@ -143,6 +148,11 @@ def load_repository_files(root: Path) -> dict[str, str]:
         is_local_action_metadata = basename in {"action.yml", "action.yaml", "dockerfile"}
         if not relative or not (is_guidance or is_github_config or is_local_action_metadata):
             continue
+        eligible_file_count += 1
+        if eligible_file_count > MAX_SNAPSHOT_FILES:
+            raise SnapshotError(
+                f"snapshot file-count limit exceeded: more than {MAX_SNAPSHOT_FILES} eligible files"
+            )
         path = root / relative
         try:
             current = root
@@ -158,8 +168,21 @@ def load_repository_files(root: Path) -> dict[str, str]:
             metadata = path.lstat()
             if not stat.S_ISREG(metadata.st_mode):
                 raise SnapshotError(f"tracked path is not a regular file: {relative}")
-            if metadata.st_size <= 1_000_000:
-                result[relative] = path.read_text(encoding="utf-8")
+            if metadata.st_size <= MAX_SNAPSHOT_FILE_BYTES:
+                if total_input_bytes + metadata.st_size > MAX_SNAPSHOT_TOTAL_BYTES:
+                    raise SnapshotError(
+                        f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
+                    )
+                with path.open("rb") as source_file:
+                    content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
+                if len(content) > MAX_SNAPSHOT_FILE_BYTES:
+                    continue
+                if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
+                    raise SnapshotError(
+                        f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
+                    )
+                result[relative] = content.decode("utf-8")
+                total_input_bytes += len(content)
         except SnapshotError:
             raise
         except (OSError, UnicodeError):
