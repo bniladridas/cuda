@@ -150,9 +150,7 @@ def load_repository_files(root: Path) -> dict[str, str]:
             continue
         eligible_file_count += 1
         if eligible_file_count > MAX_SNAPSHOT_FILES:
-            raise SnapshotError(
-                f"snapshot file-count limit exceeded: more than {MAX_SNAPSHOT_FILES} eligible files"
-            )
+            raise SnapshotError(f"snapshot file-count limit exceeded: more than {MAX_SNAPSHOT_FILES} eligible files")
         path = root / relative
         try:
             current = root
