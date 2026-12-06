@@ -5,8 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from engine import github_snapshot
 from engine.github_snapshot import (
     SnapshotError,
     acceptance_criteria_status_from_body,
@@ -271,6 +273,82 @@ text
             return SimpleNamespace(returncode=1, stdout="", stderr="denied")
 
         self.assertEqual(pull_request_review_decision("example/repo", 12, runner=denied), "unknown")
+
+    def create_tracked_markdown_files(self, root, files):
+        root.mkdir(parents=True)
+        for name, content in files.items():
+            if isinstance(content, bytes):
+                (root / name).write_bytes(content)
+            else:
+                (root / name).write_text(content, encoding="utf-8")
+        subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
+        subprocess.run(["git", "-C", str(root), "add", "--all"], capture_output=True, check=True)
+
+    def test_snapshot_file_count_limit_accepts_exact_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"a.md": "a", "b.md": "b"})
+            with patch.object(github_snapshot, "MAX_SNAPSHOT_FILES", 2):
+                self.assertEqual(load_repository_files(root), {"a.md": "a", "b.md": "b"})
+
+    def test_snapshot_file_count_limit_rejects_first_file_over_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"a.md": "a", "b.md": "b", "c.md": "c"})
+            with patch.object(github_snapshot, "MAX_SNAPSHOT_FILES", 2):
+                with self.assertRaisesRegex(SnapshotError, "file-count limit"):
+                    load_repository_files(root)
+
+    def test_snapshot_per_file_limit_accepts_exact_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            content = "a" * github_snapshot.MAX_SNAPSHOT_FILE_BYTES
+            self.create_tracked_markdown_files(root, {"exact.md": content})
+            self.assertEqual(load_repository_files(root), {"exact.md": content})
+
+    def test_snapshot_per_file_limit_rejects_first_byte_over_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            content = "a" * (github_snapshot.MAX_SNAPSHOT_FILE_BYTES + 1)
+            self.create_tracked_markdown_files(root, {"oversized.md": content})
+            with self.assertRaisesRegex(SnapshotError, "per-file byte limit"):
+                load_repository_files(root)
+
+    def test_snapshot_aggregate_byte_limit_accepts_exact_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cde"})
+            with (
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
+            ):
+                self.assertEqual(load_repository_files(root), {"a.md": "ab", "b.md": "cde"})
+
+    def test_snapshot_aggregate_byte_limit_rejects_first_file_over_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cdef"})
+            with (
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
+            ):
+                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
+                    load_repository_files(root)
+
+    def test_snapshot_aggregate_byte_limit_counts_invalid_utf8_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            invalid_content = bytes([0xFF]) * 4
+            self.create_tracked_markdown_files(
+                root,
+                {"a.md": invalid_content, "b.md": invalid_content, "c.md": invalid_content},
+            )
+            with (
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 4),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 10),
+            ):
+                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
+                    load_repository_files(root)
 
     def assert_tracked_symlink_rejected(self, target_kind):
         with tempfile.TemporaryDirectory() as temporary:
