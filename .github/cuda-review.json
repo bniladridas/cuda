@@ -8,16 +8,12 @@
     "openrouter": {
       "models": [
         "openrouter/free"
-      ],
-      "url": "https://openrouter.ai/api/v1/chat/completions",
-      "key_env": "OPENROUTER_API_KEY"
+      ]
     },
     "gemini": {
       "models": [
         "gemini-3.8-flash"
-      ],
-      "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      "key_env": "GEMINI_API_KEY"
+      ]
     }
   },
   "max_diff_bytes": 180000
