@@ -3,6 +3,8 @@
   "maintainers": [
     "bniladridas"
   ],
+  "default_provider": "openrouter",
   "default_model": "openrouter/free",
+  "gemini_model": "gemini-3.8-flash",
   "max_diff_bytes": 180000
 }
