@@ -164,6 +164,31 @@ class CUDAReviewProviderTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
         self.assertEqual(self.agent.last_provider, "gemini")
 
+    def test_successful_failover_provider_is_preferred_for_later_turns(self):
+        quota_error = urllib.error.HTTPError(
+            review.PROVIDERS["openrouter"]["url"], 429, "quota", {}, io.BytesIO(b"quota exceeded")
+        )
+        with mock.patch.dict(
+            os.environ,
+            {"OPENROUTER_API_KEY": "test-openrouter-key", "GEMINI_API_KEY": "test-gemini-key"},
+            clear=True,
+        ):
+            with mock.patch(
+                "repair_agent.urllib.request.urlopen",
+                side_effect=[
+                    quota_error,
+                    self.response("gemini-3.8-flash"),
+                    self.response("gemini-3.8-flash"),
+                ],
+            ) as urlopen:
+                self.agent.call_model([{"role": "user", "content": "First turn"}])
+                self.agent.call_model([{"role": "user", "content": "Second turn"}])
+        self.assertEqual(urlopen.call_count, 3)
+        self.assertEqual(
+            urlopen.call_args_list[2].args[0].full_url,
+            review.PROVIDERS["gemini"]["url"],
+        )
+
     def test_missing_primary_key_uses_available_secondary_provider(self):
         with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini-key"}, clear=True):
             with mock.patch(
