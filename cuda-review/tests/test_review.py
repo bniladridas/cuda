@@ -126,6 +126,27 @@ class CUDAReviewProviderTests(unittest.TestCase):
             "openrouter/free",
         )
 
+    def test_quota_specific_forbidden_response_fails_over(self):
+        quota_error = urllib.error.HTTPError(
+            review.PROVIDERS["openrouter"]["url"],
+            403,
+            "quota exceeded",
+            {},
+            io.BytesIO(b'{"error":{"message":"quota exceeded"}}'),
+        )
+        with mock.patch.dict(
+            os.environ,
+            {"OPENROUTER_API_KEY": "test-openrouter-key", "GEMINI_API_KEY": "test-gemini-key"},
+            clear=True,
+        ):
+            with mock.patch(
+                "repair_agent.urllib.request.urlopen",
+                side_effect=[quota_error, self.response("gemini-3.8-flash")],
+            ) as urlopen:
+                self.agent.call_model([{"role": "user", "content": "Review"}])
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(self.agent.last_provider, "gemini")
+
     def test_temporary_server_error_fails_over(self):
         server_error = urllib.error.HTTPError(
             review.PROVIDERS["openrouter"]["url"], 503, "unavailable", {}, io.BytesIO(b"unavailable")
