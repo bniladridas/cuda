@@ -130,7 +130,7 @@ class CUDAReviewAgent(repair_agent.Agent):
                         "HTTP %s; refusing unsafe retry" % exc.code,
                         retryable=False,
                     ) from exc
-                except (urllib.error.URLError, TimeoutError) as exc:
+                except OSError as exc:
                     failures.append("%s/%s: temporary transport failure" % (provider_name, model))
                     if self.automatic_provider_selection:
                         break
