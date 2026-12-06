@@ -147,6 +147,45 @@ class CUDAReviewProviderTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
         self.assertEqual(self.agent.last_provider, "gemini")
 
+    def test_openrouter_overload_529_fails_over_to_gemini(self):
+        overload_error = urllib.error.HTTPError(
+            review.PROVIDERS["openrouter"]["url"], 529, "overloaded", {}, io.BytesIO(b"upstream overloaded")
+        )
+        with mock.patch.dict(
+            os.environ,
+            {"OPENROUTER_API_KEY": "test-openrouter-key", "GEMINI_API_KEY": "test-gemini-key"},
+            clear=True,
+        ):
+            with mock.patch(
+                "repair_agent.urllib.request.urlopen",
+                side_effect=[overload_error, self.response("gemini-3.8-flash")],
+            ) as urlopen:
+                self.agent.call_model([{"role": "user", "content": "Review"}])
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(urlopen.call_args_list[1].args[0].full_url, review.PROVIDERS["gemini"]["url"])
+        self.assertEqual(self.agent.last_provider, "gemini")
+
+    def test_workspace_budget_403_does_not_bypass_spending_control(self):
+        budget_error = urllib.error.HTTPError(
+            review.PROVIDERS["openrouter"]["url"],
+            403,
+            "workspace budget exceeded",
+            {},
+            io.BytesIO(
+                b'{"error":{"code":"workspace_budget_exceeded",'
+                b'"message":"The workspace budget has been exceeded"}}'
+            ),
+        )
+        with mock.patch.dict(
+            os.environ,
+            {"OPENROUTER_API_KEY": "test-openrouter-key", "GEMINI_API_KEY": "test-gemini-key"},
+            clear=True,
+        ):
+            with mock.patch("repair_agent.urllib.request.urlopen", side_effect=budget_error) as urlopen:
+                with self.assertRaisesRegex(repair_agent.AgentError, "workspace budget limit"):
+                    self.agent.call_model([{"role": "user", "content": "Review"}])
+        self.assertEqual(urlopen.call_count, 1)
+
     def test_temporary_server_error_fails_over(self):
         server_error = urllib.error.HTTPError(
             review.PROVIDERS["openrouter"]["url"], 503, "unavailable", {}, io.BytesIO(b"unavailable")
