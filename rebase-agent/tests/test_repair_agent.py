@@ -4,6 +4,7 @@ import sys
 import tempfile
 import subprocess
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
@@ -45,6 +46,45 @@ class RepairAgentTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+
+    def test_token_budget_defaults_to_sixty_thousand(self):
+        with patch.dict(repair_agent.os.environ, {}, clear=True):
+            agent = repair_agent.Agent(self.root, self.diff, self.report)
+        self.assertEqual(agent.token_budget, 60000)
+
+    def test_token_budget_can_be_configured(self):
+        with patch.dict(repair_agent.os.environ, {"REPAIR_AGENT_TOKEN_BUDGET": "12000"}):
+            agent = repair_agent.Agent(self.root, self.diff, self.report)
+        self.assertEqual(agent.token_budget, 12000)
+
+    def test_token_budget_rejects_invalid_values(self):
+        for value in ("0", "-1", "not-a-number"):
+            with self.subTest(value=value), patch.dict(
+                repair_agent.os.environ, {"REPAIR_AGENT_TOKEN_BUDGET": value}
+            ):
+                with self.assertRaisesRegex(repair_agent.AgentError, "positive integer"):
+                    repair_agent.Agent(self.root, self.diff, self.report)
+
+    def test_run_stops_when_cumulative_token_budget_is_exceeded(self):
+        with patch.dict(repair_agent.os.environ, {"REPAIR_AGENT_TOKEN_BUDGET": "10"}):
+            agent = repair_agent.Agent(self.root, self.diff, self.report)
+        message = {
+            "tool_calls": [{
+                "id": "call-1",
+                "function": {
+                    "name": "list_changed_files",
+                    "arguments": '{"offset": 0, "limit": 100}',
+                },
+            }]
+        }
+        with patch.object(
+            agent,
+            "call_model",
+            side_effect=[(message, {"total_tokens": 6}, repair_agent.MODEL)] * 2,
+        ):
+            with self.assertRaisesRegex(repair_agent.AgentError, "token budget exceeded"):
+                agent.run()
 
     def test_rejects_traversal_and_symlink_paths(self):
         with self.assertRaisesRegex(repair_agent.AgentError, "escapes"):
