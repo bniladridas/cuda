@@ -165,7 +165,9 @@ jobs:
       - name: Run bounded read-only model review
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENROUTER_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CUDA_REVIEW_PROVIDER: ${{ vars.CUDA_REVIEW_PROVIDER }}
+          CUDA_REVIEW_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
