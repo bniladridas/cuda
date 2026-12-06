@@ -33,6 +33,7 @@ class CUDAReviewProviderTests(unittest.TestCase):
     def setUp(self):
         self.original_model = repair_agent.MODEL
         self.agent = review.CUDAReviewAgent.__new__(review.CUDAReviewAgent)
+        self.agent.allow_patch = False
         self.agent.API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         self.agent.API_KEY_ENV = "GEMINI_API_KEY"
         self.agent.API_KEY_HEADER = "Authorization"
@@ -44,11 +45,13 @@ class CUDAReviewProviderTests(unittest.TestCase):
         repair_agent.MODEL = self.original_model
 
     def test_gemini_request_uses_direct_endpoint_and_key(self):
-        response = FakeResponse({
-            "choices": [{"message": {"role": "assistant", "tool_calls": []}}],
-            "usage": {"total_tokens": 12},
-            "model": "gemini-3.8-flash",
-        })
+        response = FakeResponse(
+            {
+                "choices": [{"message": {"role": "assistant", "tool_calls": []}}],
+                "usage": {"total_tokens": 12},
+                "model": "gemini-3.8-flash",
+            }
+        )
         with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini-key"}, clear=True):
             with mock.patch("repair_agent.urllib.request.urlopen", return_value=response) as urlopen:
                 message, usage, model = self.agent.call_model([{"role": "user", "content": "Review"}])
@@ -69,11 +72,13 @@ class CUDAReviewProviderTests(unittest.TestCase):
         self.agent.API_KEY_ENV = "OPENROUTER_API_KEY"
         self.agent.INCLUDE_PROVIDER_POLICY = True
         self.agent.PROVIDER_NAME = "OpenRouter"
-        response = FakeResponse({
-            "choices": [{"message": {"role": "assistant"}}],
-            "usage": {"total_tokens": 3, "cost": 0},
-            "model": "openrouter/free",
-        })
+        response = FakeResponse(
+            {
+                "choices": [{"message": {"role": "assistant"}}],
+                "usage": {"total_tokens": 3, "cost": 0},
+                "model": "openrouter/free",
+            }
+        )
         with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-openrouter-key"}, clear=True):
             with mock.patch("repair_agent.urllib.request.urlopen", return_value=response) as urlopen:
                 self.agent.call_model([{"role": "user", "content": "Review"}])
