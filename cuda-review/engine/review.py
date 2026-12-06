@@ -41,12 +41,42 @@ def main():
 
     config_path = Path(__file__).resolve().parents[2] / ".github" / "cuda-review.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
-    model = (os.environ.get("OPENROUTER_MODEL") or config.get("default_model", "openrouter/free")).strip()
+    provider = (os.environ.get("CUDA_REVIEW_PROVIDER") or config.get("default_provider", "openrouter")).strip().lower()
+    providers = {
+        "openrouter": {
+            "url": repair_agent.URL,
+            "key_env": "OPENROUTER_API_KEY",
+            "model": config.get("default_model", "openrouter/free"),
+            "header": "Authorization",
+            "prefix": "Bearer ",
+            "include_provider_policy": True,
+            "name": "OpenRouter",
+        },
+        "gemini": {
+            "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            "key_env": "GEMINI_API_KEY",
+            "model": config.get("gemini_model", "gemini-3.8-flash"),
+            "header": "Authorization",
+            "prefix": "Bearer ",
+            "include_provider_policy": False,
+            "name": "Gemini Developer API",
+        },
+    }
+    if provider not in providers:
+        raise SystemExit("CUDA_REVIEW_PROVIDER must be openrouter or gemini")
+    selected = providers[provider]
+    model = (os.environ.get("CUDA_REVIEW_MODEL") or os.environ.get("OPENROUTER_MODEL") or selected["model"]).strip()
     if not model or len(model) > 200:
         raise SystemExit("configured model must be a non-empty model identifier")
     max_diff_bytes = config.get("max_diff_bytes", 180000)
     if not isinstance(max_diff_bytes, int) or isinstance(max_diff_bytes, bool) or not 1 <= max_diff_bytes <= 180000:
         raise SystemExit("max_diff_bytes must be between 1 and 180000")
+    CUDAReviewAgent.API_URL = selected["url"]
+    CUDAReviewAgent.API_KEY_ENV = selected["key_env"]
+    CUDAReviewAgent.API_KEY_HEADER = selected["header"]
+    CUDAReviewAgent.API_KEY_PREFIX = selected["prefix"]
+    CUDAReviewAgent.INCLUDE_PROVIDER_POLICY = selected["include_provider_policy"]
+    CUDAReviewAgent.PROVIDER_NAME = selected["name"]
     repair_agent.MODEL = model
     repair_agent.MAX_DIFF_BYTES = max_diff_bytes
 
