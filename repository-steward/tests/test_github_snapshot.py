@@ -277,7 +277,10 @@ text
     def create_tracked_markdown_files(self, root, files):
         root.mkdir(parents=True)
         for name, content in files.items():
-            (root / name).write_text(content, encoding="utf-8")
+            if isinstance(content, bytes):
+                (root / name).write_bytes(content)
+            else:
+                (root / name).write_text(content, encoding="utf-8")
         subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
         subprocess.run(["git", "-C", str(root), "add", "--all"], capture_output=True, check=True)
 
@@ -328,6 +331,21 @@ text
             with (
                 patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
                 patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
+            ):
+                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
+                    load_repository_files(root)
+
+    def test_snapshot_aggregate_byte_limit_counts_invalid_utf8_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            invalid_content = b"\\xff" * 4
+            self.create_tracked_markdown_files(
+                root,
+                {"a.md": invalid_content, "b.md": invalid_content, "c.md": invalid_content},
+            )
+            with (
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 4),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 10),
             ):
                 with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
                     load_repository_files(root)
