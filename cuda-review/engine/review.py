@@ -222,7 +222,7 @@ def main():
         report["provider"] = agent.last_provider
         report["model"] = agent.last_model
         Path(args.report).write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
     except (OSError, repair_agent.AgentError) as exc:
         print("cuda-review: " + str(exc), file=sys.stderr)
