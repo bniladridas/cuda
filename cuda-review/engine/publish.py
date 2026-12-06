@@ -100,15 +100,22 @@ def build_review(report, diff, commit_id):
     summary = report.get("summary")
     if not isinstance(summary, str) or not summary.strip() or len(summary) > 5000:
         raise ValueError("review summary must be 1 to 5000 characters")
-    model = report.get("model", "configured OpenRouter model")
+    provider = report.get("provider")
+    model = report.get("model", "configured model")
     body = [
         "## CUDA Review",
         "",
         summary.strip(),
         "",
-        "**Model:** `%s`" % str(model)[:200],
-        "**Findings:** %d" % len(findings),
     ]
+    if isinstance(provider, str) and provider.strip():
+        body.append("**Provider:** `%s`" % provider[:100])
+    body.extend(
+        [
+            "**Model:** `%s`" % str(model)[:200],
+            "**Findings:** %d" % len(findings),
+        ]
+    )
     if summary_findings:
         body.extend(["", "### Findings without an inline anchor"])
         for item in summary_findings:
