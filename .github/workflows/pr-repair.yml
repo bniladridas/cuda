@@ -157,6 +157,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           REVIEW_FEEDBACK: ${{ inputs.review_feedback }}
+          # Defaults to 60000; the agent enforces a maximum of 120000.
+          REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
         run: |
           set -euo pipefail
           python3 rebase-agent/engine/write_feedback.py feedback.txt
@@ -355,6 +357,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           REVIEW_FEEDBACK: ${{ inputs.review_feedback }}
+          # Defaults to 60000; the agent enforces a maximum of 120000.
+          REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
         run: |
           set -euo pipefail
           python3 rebase-agent/engine/write_feedback.py feedback.txt

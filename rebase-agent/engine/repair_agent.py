@@ -23,11 +23,27 @@ MAX_PARALLEL_CALLS = 8
 MAX_TOOL_OUTPUT = 18000
 MAX_DIFF_BYTES = 180000
 MAX_FEEDBACK_BYTES = 10000
+DEFAULT_TOKEN_BUDGET = 60000
+MAX_TOKEN_BUDGET = 120000
+TOKEN_BUDGET_ENV = "REPAIR_AGENT_TOKEN_BUDGET"
 SHA_PATH = re.compile(r"^[A-Za-z0-9_./+-]+$")
 
 
 class AgentError(Exception):
     pass
+
+
+def configured_token_budget():
+    raw = os.environ.get(TOKEN_BUDGET_ENV, "").strip()
+    if not raw:
+        return DEFAULT_TOKEN_BUDGET
+    try:
+        budget = int(raw)
+    except ValueError as exc:
+        raise AgentError(f"{TOKEN_BUDGET_ENV} must be a positive integer") from exc
+    if not 1 <= budget <= MAX_TOKEN_BUDGET:
+        raise AgentError(f"{TOKEN_BUDGET_ENV} must be between 1 and {MAX_TOKEN_BUDGET}")
+    return budget
 
 
 def safe_path(root, raw):
@@ -102,6 +118,7 @@ class Agent:
         self.diff_path = diff_path
         self.report_path = report_path
         self.allow_patch = allow_patch
+        self.token_budget = configured_token_budget()
         self.diff = read_diff(diff_path)
         self.feedback = ""
         if feedback_path:
@@ -546,8 +563,10 @@ class Agent:
             message, usage, model_used = self.call_model(messages)
             usage_total += int(usage.get("total_tokens") or 0)
             cost_total += float(usage.get("cost") or usage.get("total_cost") or 0.0)
-            if usage_total > 30000:
-                raise AgentError("token budget exceeded; stopping without branch update")
+            if usage_total > self.token_budget:
+                raise AgentError(
+                    f"token budget exceeded ({usage_total} > {self.token_budget}); stopping without branch update"
+                )
             if cost_total > 0.0:
                 raise AgentError("provider reported non-zero cost; stopping without branch update")
             messages.append(message)
