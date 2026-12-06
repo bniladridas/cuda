@@ -33,7 +33,37 @@ PROVIDERS = {
         "name": "Gemini Developer API",
     },
 }
-RETRYABLE_HTTP_CODES = {408, 429, 500, 502, 503, 504}
+RETRYABLE_HTTP_CODES = {408, 429, 500, 502, 503, 504, 529}
+
+
+def _is_workspace_budget_limit(error_body):
+    """Identify an intentional workspace spending cap without bypassing it."""
+    try:
+        payload = json.loads(error_body)
+    except json.JSONDecodeError:
+        payload = error_body
+
+    parts = []
+
+    def collect(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                parts.append(str(key))
+                collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+        elif isinstance(value, str):
+            parts.append(value)
+
+    collect(payload)
+    details = " ".join(parts).lower().replace("_", " ").replace("-", " ")
+    return (
+        ("workspace" in details and "budget" in details)
+        or ("budget" in details and "exceed" in details)
+        or "spend limit" in details
+        or "spending limit" in details
+    )
 
 
 class ProviderRequestError(repair_agent.AgentError):
@@ -115,6 +145,14 @@ class CUDAReviewAgent(repair_agent.Agent):
                         "credits exhausted",
                         "insufficient credits",
                     )
+                    workspace_budget_limit = exc.code == 403 and _is_workspace_budget_limit(error_body)
+                    if workspace_budget_limit:
+                        raise ProviderRequestError(
+                            provider_name,
+                            "HTTP 403 workspace budget limit; refusing automatic failover to avoid bypassing "
+                            "the configured spending control",
+                            retryable=False,
+                        ) from exc
                     quota_response = exc.code in {402, 403} and any(term in error_body for term in quota_terms)
                     retryable = exc.code in RETRYABLE_HTTP_CODES or quota_response
                     failures.append(
