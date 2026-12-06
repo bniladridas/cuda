@@ -149,9 +149,7 @@ class CUDAReviewAgent(repair_agent.Agent):
             if not self.automatic_provider_selection:
                 break
 
-        raise repair_agent.AgentError(
-            "all configured CUDA Review providers failed: " + "; ".join(failures)
-        )
+        raise repair_agent.AgentError("all configured CUDA Review providers failed: " + "; ".join(failures))
 
 
 def _model_list(value, provider_name):
@@ -179,8 +177,8 @@ def main():
     config_path = Path(__file__).resolve().parents[2] / ".github" / "cuda-review.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     provider_setting = (
-        os.environ.get("CUDA_REVIEW_PROVIDER") or config.get("default_provider", "auto")
-    ).strip().lower()
+        (os.environ.get("CUDA_REVIEW_PROVIDER") or config.get("default_provider", "auto")).strip().lower()
+    )
     if provider_setting not in {"auto", *PROVIDERS}:
         raise SystemExit("CUDA_REVIEW_PROVIDER must be auto, openrouter, or gemini")
     automatic = provider_setting == "auto"
@@ -221,9 +219,7 @@ def main():
         report = agent.run()
         report["provider"] = agent.last_provider
         report["model"] = agent.last_model
-        Path(args.report).write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, repair_agent.AgentError) as exc:
         print("cuda-review: " + str(exc), file=sys.stderr)
         raise SystemExit(1) from exc
