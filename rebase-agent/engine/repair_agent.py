@@ -113,6 +113,13 @@ def validate_patch_paths(patch):
 
 
 class Agent:
+    API_URL = URL
+    API_KEY_ENV = "OPENROUTER_API_KEY"
+    API_KEY_HEADER = "Authorization"
+    API_KEY_PREFIX = "Bearer "
+    INCLUDE_PROVIDER_POLICY = True
+    PROVIDER_NAME = "OpenRouter"
+
     def __init__(self, root, diff_path, report_path, allow_patch=True, files_path=None, feedback_path=None):
         self.root = root.resolve()
         self.diff_path = diff_path
@@ -483,9 +490,9 @@ class Agent:
         raise AgentError("tool is not allowlisted: " + str(name))
 
     def call_model(self, messages):
-        token = os.environ.get("OPENROUTER_API_KEY")
+        token = os.environ.get(self.API_KEY_ENV)
         if not token:
-            raise AgentError("OPENROUTER_API_KEY is required; no repair attempted")
+            raise AgentError(self.API_KEY_ENV + " is required for " + self.PROVIDER_NAME + "; no repair attempted")
         payload = {
             "model": MODEL,
             "messages": messages,
@@ -494,13 +501,14 @@ class Agent:
             "parallel_tool_calls": True,
             "max_tokens": 5000,
             "temperature": 0,
-            "provider": {"data_collection": "deny"},
         }
+        if self.INCLUDE_PROVIDER_POLICY:
+            payload["provider"] = {"data_collection": "deny"}
         request = urllib.request.Request(
-            URL,
+            self.API_URL,
             data=json.dumps(payload).encode("utf-8"),
             headers={
-                "Authorization": "Bearer " + token,
+                self.API_KEY_HEADER: self.API_KEY_PREFIX + token,
                 "Content-Type": "application/json",
                 "HTTP-Referer": "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", ""),
                 "X-Title": "CUDA PR repair agent",
@@ -510,7 +518,7 @@ class Agent:
             with urllib.request.urlopen(request, timeout=60) as response:
                 data = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            raise AgentError("OpenRouter request failed; no repair attempted: " + str(exc)) from exc
+            raise AgentError(self.PROVIDER_NAME + " request failed; no repair attempted: " + str(exc)) from exc
         choice = (data.get("choices") or [{}])[0]
         if not isinstance(choice, dict) or not isinstance(choice.get("message"), dict):
             raise AgentError("provider returned no assistant message")
