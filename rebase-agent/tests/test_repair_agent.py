@@ -1,11 +1,11 @@
 """Offline safety tests for the bounded repair agent tools."""
 
+import subprocess
 import sys
 import tempfile
-import subprocess
 import unittest
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 import repair_agent
@@ -47,7 +47,6 @@ class RepairAgentTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-
     def test_token_budget_defaults_to_sixty_thousand(self):
         with patch.dict(repair_agent.os.environ, {}, clear=True):
             agent = repair_agent.Agent(self.root, self.diff, self.report)
@@ -59,11 +58,11 @@ class RepairAgentTests(unittest.TestCase):
         self.assertEqual(agent.token_budget, 12000)
 
     def test_token_budget_rejects_invalid_values(self):
-        for value in ("0", "-1", "not-a-number"):
+        for value in ("0", "-1", "120001", "not-a-number"):
             with self.subTest(value=value), patch.dict(
                 repair_agent.os.environ, {"REPAIR_AGENT_TOKEN_BUDGET": value}
             ):
-                with self.assertRaisesRegex(repair_agent.AgentError, "positive integer"):
+                with self.assertRaisesRegex(repair_agent.AgentError, "REPAIR_AGENT_TOKEN_BUDGET"):
                     repair_agent.Agent(self.root, self.diff, self.report)
 
     def test_run_stops_when_cumulative_token_budget_is_exceeded(self):
