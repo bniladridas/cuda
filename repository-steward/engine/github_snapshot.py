@@ -176,12 +176,12 @@ def load_repository_files(root: Path) -> dict[str, str]:
                 raise SnapshotError(
                     f"snapshot per-file byte limit exceeded for {relative}: more than {MAX_SNAPSHOT_FILE_BYTES} bytes"
                 )
-            if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
+            total_input_bytes += len(content)
+            if total_input_bytes > MAX_SNAPSHOT_TOTAL_BYTES:
                 raise SnapshotError(
                     f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
                 )
             result[relative] = content.decode("utf-8")
-            total_input_bytes += len(content)
         except SnapshotError:
             raise
         except (OSError, UnicodeError):
