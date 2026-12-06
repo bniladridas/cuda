@@ -338,7 +338,7 @@ text
     def test_snapshot_aggregate_byte_limit_counts_invalid_utf8_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
-            invalid_content = b"\\xff" * 4
+            invalid_content = bytes([0xFF]) * 4
             self.create_tracked_markdown_files(
                 root,
                 {"a.md": invalid_content, "b.md": invalid_content, "c.md": invalid_content},
