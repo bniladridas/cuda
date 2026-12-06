@@ -111,6 +111,8 @@ class CUDAReviewAgent(repair_agent.Agent):
                         "%s/%s: HTTP %s%s"
                         % (provider_name, model, exc.code, " (failover eligible)" if retryable else "")
                     )
+                    if exc.code == 404:
+                        continue
                     if retryable and self.automatic_provider_selection:
                         break
                     raise ProviderRequestError(
