@@ -166,21 +166,22 @@ def load_repository_files(root: Path) -> dict[str, str]:
             metadata = path.lstat()
             if not stat.S_ISREG(metadata.st_mode):
                 raise SnapshotError(f"tracked path is not a regular file: {relative}")
-            if metadata.st_size <= MAX_SNAPSHOT_FILE_BYTES:
-                if total_input_bytes + metadata.st_size > MAX_SNAPSHOT_TOTAL_BYTES:
-                    raise SnapshotError(
-                        f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
-                    )
-                with path.open("rb") as source_file:
-                    content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
-                if len(content) > MAX_SNAPSHOT_FILE_BYTES:
-                    continue
-                if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
-                    raise SnapshotError(
-                        f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
-                    )
-                result[relative] = content.decode("utf-8")
-                total_input_bytes += len(content)
+            if metadata.st_size > MAX_SNAPSHOT_FILE_BYTES:
+                raise SnapshotError(
+                    f"snapshot per-file byte limit exceeded for {relative}: more than {MAX_SNAPSHOT_FILE_BYTES} bytes"
+                )
+            with path.open("rb") as source_file:
+                content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
+            if len(content) > MAX_SNAPSHOT_FILE_BYTES:
+                raise SnapshotError(
+                    f"snapshot per-file byte limit exceeded for {relative}: more than {MAX_SNAPSHOT_FILE_BYTES} bytes"
+                )
+            if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
+                raise SnapshotError(
+                    f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
+                )
+            result[relative] = content.decode("utf-8")
+            total_input_bytes += len(content)
         except SnapshotError:
             raise
         except (OSError, UnicodeError):
