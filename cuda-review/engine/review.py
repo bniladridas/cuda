@@ -33,7 +33,7 @@ PROVIDERS = {
         "name": "Gemini Developer API",
     },
 }
-RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
+RETRYABLE_HTTP_CODES = {408, 429, 500, 502, 503, 504}
 
 
 class ProviderRequestError(repair_agent.AgentError):
@@ -107,7 +107,14 @@ class CUDAReviewAgent(repair_agent.Agent):
                         data = json.loads(response.read().decode("utf-8"))
                 except urllib.error.HTTPError as exc:
                     error_body = exc.read(2048).decode("utf-8", errors="replace").lower()
-                    quota_terms = ("quota", "rate limit", "rate_limit", "resource_exhausted", "credits exhausted", "insufficient credits")
+                    quota_terms = (
+                        "quota",
+                        "rate limit",
+                        "rate_limit",
+                        "resource_exhausted",
+                        "credits exhausted",
+                        "insufficient credits",
+                    )
                     quota_response = exc.code in {402, 403} and any(term in error_body for term in quota_terms)
                     retryable = exc.code in RETRYABLE_HTTP_CODES or quota_response
                     failures.append(
@@ -214,7 +221,9 @@ def main():
         report = agent.run()
         report["provider"] = agent.last_provider
         report["model"] = agent.last_model
-        Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        Path(args.report).write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+        )
     except (OSError, repair_agent.AgentError) as exc:
         print("cuda-review: " + str(exc), file=sys.stderr)
         raise SystemExit(1) from exc
