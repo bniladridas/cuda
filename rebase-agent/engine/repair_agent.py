@@ -565,8 +565,7 @@ class Agent:
             cost_total += float(usage.get("cost") or usage.get("total_cost") or 0.0)
             if usage_total > self.token_budget:
                 raise AgentError(
-                    f"token budget exceeded ({usage_total} > {self.token_budget}); "
-                    "stopping without branch update"
+                    f"token budget exceeded ({usage_total} > {self.token_budget}); stopping without branch update"
                 )
             if cost_total > 0.0:
                 raise AgentError("provider reported non-zero cost; stopping without branch update")
