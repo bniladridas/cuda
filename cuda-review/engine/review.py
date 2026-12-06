@@ -65,7 +65,10 @@ def main():
     if provider not in providers:
         raise SystemExit("CUDA_REVIEW_PROVIDER must be openrouter or gemini")
     selected = providers[provider]
-    model = (os.environ.get("CUDA_REVIEW_MODEL") or os.environ.get("OPENROUTER_MODEL") or selected["model"]).strip()
+    model_override = os.environ.get("CUDA_REVIEW_MODEL")
+    if not model_override and provider == "openrouter":
+        model_override = os.environ.get("OPENROUTER_MODEL")
+    model = (model_override or selected["model"]).strip()
     if not model or len(model) > 200:
         raise SystemExit("configured model must be a non-empty model identifier")
     max_diff_bytes = config.get("max_diff_bytes", 180000)
