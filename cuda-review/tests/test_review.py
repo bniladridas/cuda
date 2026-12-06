@@ -172,8 +172,7 @@ class CUDAReviewProviderTests(unittest.TestCase):
             "workspace budget exceeded",
             {},
             io.BytesIO(
-                b'{"error":{"code":"workspace_budget_exceeded",'
-                b'"message":"The workspace budget has been exceeded"}}'
+                b'{"error":{"code":"workspace_budget_exceeded","message":"The workspace budget has been exceeded"}}'
             ),
         )
         with mock.patch.dict(
