@@ -24,6 +24,7 @@ MAX_TOOL_OUTPUT = 18000
 MAX_DIFF_BYTES = 180000
 MAX_FEEDBACK_BYTES = 10000
 DEFAULT_TOKEN_BUDGET = 60000
+MAX_TOKEN_BUDGET = 120000
 TOKEN_BUDGET_ENV = "REPAIR_AGENT_TOKEN_BUDGET"
 SHA_PATH = re.compile(r"^[A-Za-z0-9_./+-]+$")
 
@@ -40,8 +41,8 @@ def configured_token_budget():
         budget = int(raw)
     except ValueError as exc:
         raise AgentError(f"{TOKEN_BUDGET_ENV} must be a positive integer") from exc
-    if budget <= 0:
-        raise AgentError(f"{TOKEN_BUDGET_ENV} must be a positive integer")
+    if not 1 <= budget <= MAX_TOKEN_BUDGET:
+        raise AgentError(f"{TOKEN_BUDGET_ENV} must be between 1 and {MAX_TOKEN_BUDGET}")
     return budget
 
 
