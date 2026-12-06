@@ -296,6 +296,21 @@ text
                 with self.assertRaisesRegex(SnapshotError, "file-count limit"):
                     load_repository_files(root)
 
+    def test_snapshot_per_file_limit_accepts_exact_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            content = "a" * github_snapshot.MAX_SNAPSHOT_FILE_BYTES
+            self.create_tracked_markdown_files(root, {"exact.md": content})
+            self.assertEqual(load_repository_files(root), {"exact.md": content})
+
+    def test_snapshot_per_file_limit_rejects_first_byte_over_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            content = "a" * (github_snapshot.MAX_SNAPSHOT_FILE_BYTES + 1)
+            self.create_tracked_markdown_files(root, {"oversized.md": content})
+            with self.assertRaisesRegex(SnapshotError, "per-file byte limit"):
+                load_repository_files(root)
+
     def test_snapshot_aggregate_byte_limit_accepts_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
