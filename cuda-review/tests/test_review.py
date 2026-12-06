@@ -102,6 +102,30 @@ class CUDAReviewProviderTests(unittest.TestCase):
         self.assertEqual(message["role"], "assistant")
         self.assertEqual(usage["total_tokens"], 12)
 
+    def test_unavailable_model_tries_next_configured_model(self):
+        missing_model = urllib.error.HTTPError(
+            review.PROVIDERS["openrouter"]["url"], 404, "model not found", {}, io.BytesIO(b"model not found")
+        )
+        self.agent.configure_providers(
+            {
+                "openrouter": provider("openrouter", ["unavailable-model", "openrouter/free"]),
+                "gemini": provider("gemini", ["gemini-3.8-flash"]),
+            },
+            automatic=True,
+        )
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-openrouter-key"}, clear=True):
+            with mock.patch(
+                "repair_agent.urllib.request.urlopen",
+                side_effect=[missing_model, self.response("openrouter/free")],
+            ) as urlopen:
+                self.agent.call_model([{"role": "user", "content": "Review"}])
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(self.agent.last_provider, "openrouter")
+        self.assertEqual(
+            json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))["model"],
+            "openrouter/free",
+        )
+
     def test_temporary_server_error_fails_over(self):
         server_error = urllib.error.HTTPError(
             review.PROVIDERS["openrouter"]["url"], 503, "unavailable", {}, io.BytesIO(b"unavailable")
