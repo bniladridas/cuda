@@ -95,8 +95,6 @@ class ReadinessPolicyTests(unittest.TestCase):
     def test_non_object_policy_fails_closed(self):
         self.assert_invalid_policy(["host_tests"], "must be an object")
 
-
-
     def current_evidence(self, state, source, run_id, attempt=1):
         return Evidence(
             "host_tests",
