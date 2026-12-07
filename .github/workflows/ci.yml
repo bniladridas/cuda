@@ -53,6 +53,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
 
       - name: Restore and verify rebased tree
         if: inputs.bundle_artifact != ''
@@ -190,6 +191,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
 
       - name: Restore and verify rebased tree
         if: inputs.bundle_artifact != ''
@@ -213,8 +215,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
 
       - name: Install Python dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-dev.txt
@@ -255,6 +255,72 @@ jobs:
           path: coverage.xml
           if-no-files-found: warn
 
+  # Backward-compatible policy aliases. The protected merge policy on
+  # main still expects these names; each alias only succeeds after the
+  # corresponding trusted pull_request_target assessment succeeds for the
+  # exact PR head SHA.
+  pr-confidence-policy:
+    name: PR Confidence
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      checks: read
+    steps:
+      - name: Wait for trusted PR confidence assessment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          UPSTREAM_CHECK: pr-evidence
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
+              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
+              if length == 0 then "missing"
+              else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
+              end
+            ')"
+            case "$state" in
+              success) exit 0 ;;
+              missing|pending) sleep 15 ;;
+              *) echo "Trusted $UPSTREAM_CHECK check concluded: $state" >&2; exit 1 ;;
+            esac
+          done
+          echo "Timed out waiting for trusted $UPSTREAM_CHECK check" >&2
+          exit 1
+
+  pr-scope-policy:
+    name: PR Scope Guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      checks: read
+    steps:
+      - name: Wait for trusted PR scope assessment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          UPSTREAM_CHECK: pr-scope-check
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
+              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
+              if length == 0 then "missing"
+              else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
+              end
+            ')"
+            case "$state" in
+              success) exit 0 ;;
+              missing|pending) sleep 15 ;;
+              *) echo "Trusted $UPSTREAM_CHECK check concluded: $state" >&2; exit 1 ;;
+            esac
+          done
+          echo "Timed out waiting for trusted $UPSTREAM_CHECK check" >&2
+          exit 1
+
   # Compile CUDA device code on a hosted runner without requiring an NVIDIA
   # device. This validates NVCC compilation only; no test binary is executed.
   cuda-compile:
@@ -272,6 +338,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
 
       - name: Restore and verify rebased tree
         if: inputs.bundle_artifact != ''
