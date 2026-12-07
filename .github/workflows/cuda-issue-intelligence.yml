@@ -1,0 +1,131 @@
+name: CUDA Issue Intelligence
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cuda-issue-intelligence-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: Check out trusted repository code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Analyze issue against the repository with the configured model
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
+        run: |
+          set -euo pipefail
+          python3 cuda-issue-intelligence/engine/analyze.py \
+            --root "$GITHUB_WORKSPACE" \
+            --report "$RUNNER_TEMP/issue-assessment.json"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cuda-issue-assessment
+          path: ${{ runner.temp }}/issue-assessment.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Create CUDA Actions App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.CUDA_ACTIONS_APP_ID }}
+          private-key: ${{ secrets.CUDA_ACTIONS_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cuda-issue-assessment
+          path: result
+
+      - name: Verify issue has not changed since analysis
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EXPECTED_DIGEST: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+
+          report = json.loads(Path("result/issue-assessment.json").read_text())
+          if report.get("repository") != os.environ["REPOSITORY"]:
+              raise SystemExit("assessment repository mismatch")
+          if report.get("issue_number") != int(os.environ["ISSUE_NUMBER"]):
+              raise SystemExit("assessment issue mismatch")
+          current = json.loads(subprocess.check_output([
+              "gh", "api", f"repos/{os.environ['REPOSITORY']}/issues/{os.environ['ISSUE_NUMBER']}"
+          ], text=True))
+          digest = hashlib.sha256(
+              ((current.get("title") or "") + "\\n" + (current.get("body") or "")).encode()
+          ).hexdigest()
+          if digest != report.get("issue_digest"):
+              raise SystemExit("issue changed after analysis; refusing to publish stale assessment")
+          PY
+
+      - name: Publish assessment as CUDA Actions
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AUTO_CLOSE: ${{ vars.CUDA_ISSUE_BOT_AUTO_CLOSE }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+
+          report = json.loads(Path("result/issue-assessment.json").read_text())
+          body = report["markdown"]
+          subprocess.run([
+              "gh", "issue", "comment", os.environ["ISSUE_NUMBER"],
+              "--repo", os.environ["REPOSITORY"], "--body", body
+          ], check=True)
+          if (
+              os.environ.get("AUTO_CLOSE", "").lower() == "true"
+              and report.get("verdict") == "unrelated"
+              and report.get("confidence", 0) >= 0.98
+              and report.get("evidence")
+          ):
+              subprocess.run([
+                  "gh", "issue", "close", os.environ["ISSUE_NUMBER"],
+                  "--repo", os.environ["REPOSITORY"],
+                  "--comment", "Closed by CUDA Issue Intelligence after a high-confidence, evidence-backed unrelated verdict. Reopen if this assessment missed relevant repository context."
+              ], check=True)
+          PY
