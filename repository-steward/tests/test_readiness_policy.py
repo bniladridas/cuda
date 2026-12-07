@@ -96,14 +96,29 @@ class ReadinessPolicyTests(unittest.TestCase):
         self.assert_invalid_policy(["host_tests"], "must be an object")
 
 
+
+    def current_evidence(self, state, source, run_id, attempt=1):
+        return Evidence(
+            "host_tests",
+            state,
+            source,
+            "head",
+            "head",
+            metadata={"workflow_run_id": run_id, "workflow_run_attempt": attempt},
+        )
+
     def test_multiple_current_successes_select_latest_run(self):
         evidence = [
-            Evidence("host_tests", State.SUCCESS, "run-10", "head", "head", metadata={"workflow_run_id": 10, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.SUCCESS, "run-20", "head", "head", metadata={"workflow_run_id": 20, "workflow_run_attempt": 1}),
+            self.current_evidence(State.SUCCESS, "run-10", 10),
+            self.current_evidence(State.SUCCESS, "run-20", 20),
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
@@ -112,12 +127,16 @@ class ReadinessPolicyTests(unittest.TestCase):
 
     def test_success_followed_by_failure_uses_latest_run_failure(self):
         evidence = [
-            Evidence("host_tests", State.SUCCESS, "older success", "head", "head", metadata={"workflow_run_id": 10, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.FAILURE, "newer failure", "head", "head", metadata={"workflow_run_id": 11, "workflow_run_attempt": 1}),
+            self.current_evidence(State.SUCCESS, "older success", 10),
+            self.current_evidence(State.FAILURE, "newer failure", 11),
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
@@ -126,12 +145,16 @@ class ReadinessPolicyTests(unittest.TestCase):
 
     def test_failure_followed_by_success_uses_latest_run_success(self):
         evidence = [
-            Evidence("host_tests", State.FAILURE, "older failure", "head", "head", metadata={"workflow_run_id": 10, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.SUCCESS, "newer success", "head", "head", metadata={"workflow_run_id": 11, "workflow_run_attempt": 1}),
+            self.current_evidence(State.FAILURE, "older failure", 10),
+            self.current_evidence(State.SUCCESS, "newer success", 11),
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
@@ -140,12 +163,16 @@ class ReadinessPolicyTests(unittest.TestCase):
 
     def test_latest_attempt_wins_within_same_workflow_run(self):
         evidence = [
-            Evidence("host_tests", State.FAILURE, "first attempt", "head", "head", metadata={"workflow_run_id": 11, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.SUCCESS, "rerun", "head", "head", metadata={"workflow_run_id": 11, "workflow_run_attempt": 2}),
+            self.current_evidence(State.FAILURE, "first attempt", 11, 1),
+            self.current_evidence(State.SUCCESS, "rerun", 11, 2),
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
@@ -154,12 +181,16 @@ class ReadinessPolicyTests(unittest.TestCase):
 
     def test_conflicting_records_for_latest_run_fail_closed(self):
         evidence = [
-            Evidence("host_tests", State.SUCCESS, "success", "head", "head", metadata={"workflow_run_id": 12, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.FAILURE, "failure", "head", "head", metadata={"workflow_run_id": 12, "workflow_run_attempt": 1}),
+            self.current_evidence(State.SUCCESS, "success", 12),
+            self.current_evidence(State.FAILURE, "failure", 12),
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
@@ -167,23 +198,31 @@ class ReadinessPolicyTests(unittest.TestCase):
         self.assertIn("conflicting current evidence", result["required_evidence"]["host_tests"]["reason"])
 
     def test_duplicate_records_are_stable(self):
-        item = Evidence("host_tests", State.SUCCESS, "ci", "head", "head", details="same run", metadata={"workflow_run_id": 12, "workflow_run_attempt": 1})
+        item = self.current_evidence(State.SUCCESS, "ci", 12)
         result = evaluate_readiness(
             [item, item],
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
         self.assertEqual(result["required_evidence"]["host_tests"]["state"], "success")
-        self.assertIn("same run", result["required_evidence"]["host_tests"]["reason"])
+        self.assertIn("ci", result["required_evidence"]["host_tests"]["reason"])
 
     def test_shuffled_evidence_order_produces_identical_readiness(self):
         items = [
-            Evidence("host_tests", State.SUCCESS, "older success", "head", "head", metadata={"workflow_run_id": 10, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.FAILURE, "newer failure", "head", "head", metadata={"workflow_run_id": 11, "workflow_run_attempt": 1}),
-            Evidence("host_tests", State.PENDING, "oldest pending", "head", "head", metadata={"workflow_run_id": 9, "workflow_run_attempt": 1}),
+            self.current_evidence(State.SUCCESS, "older success", 10),
+            self.current_evidence(State.FAILURE, "newer failure", 11),
+            self.current_evidence(State.PENDING, "oldest pending", 9),
         ]
-        policy = {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False}
+        policy = {
+            "required_kinds": ["host_tests"],
+            "require_benchmark_evidence": False,
+            "require_version_consistency": False,
+        }
         kwargs = {"health": {"findings": []}, "files": {"README.md": ""}}
         first = evaluate_readiness(items, policy, **kwargs)
         second = evaluate_readiness(list(reversed(items)), policy, **kwargs)
@@ -197,7 +236,11 @@ class ReadinessPolicyTests(unittest.TestCase):
         ]
         result = evaluate_readiness(
             evidence,
-            {"required_kinds": ["host_tests"], "require_benchmark_evidence": False, "require_version_consistency": False},
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
             health={"findings": []},
             files={"README.md": ""},
         )
