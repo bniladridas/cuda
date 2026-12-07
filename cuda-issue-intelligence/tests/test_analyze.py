@@ -16,12 +16,8 @@ class RepositoryReaderTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         (self.root / "src").mkdir()
         (self.root / "tests").mkdir()
-        (self.root / "src" / "kernel.cu").write_text(
-            "__global__ void kernel() {}\n", encoding="utf-8"
-        )
-        (self.root / "tests" / "test_kernel.py").write_text(
-            "def test_kernel():\n    assert True\n", encoding="utf-8"
-        )
+        (self.root / "src" / "kernel.cu").write_text("__global__ void kernel() {}\n", encoding="utf-8")
+        (self.root / "tests" / "test_kernel.py").write_text("def test_kernel():\n    assert True\n", encoding="utf-8")
         (self.root / "README.md").write_text("# CUDA project\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         self.reader = RepositoryReader(self.root)
@@ -55,12 +51,8 @@ class ModelOutputTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        (self.root / "a.py").write_text(
-            "def alpha():\n    return 1\n", encoding="utf-8"
-        )
-        (self.root / "b.py").write_text(
-            "def beta():\n    return 2\n", encoding="utf-8"
-        )
+        (self.root / "a.py").write_text("def alpha():\n    return 1\n", encoding="utf-8")
+        (self.root / "b.py").write_text("def beta():\n    return 2\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         self.reader = RepositoryReader(self.root)
 
