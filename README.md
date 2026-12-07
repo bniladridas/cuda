@@ -129,7 +129,7 @@ CUDA_KERNELS_ARCH="86" ./runners/build.sh
 ```
 
 `test_host` runs anywhere and checks the CPU reference implementations.
-`test_vecadd`, `test_reduce`, `test_softmax`, `test_gemm`, `test_layernorm`, and `test_attention` need a GPU. A successful device query that
+`test_vecadd`, `test_reduce`, `test_softmax`, `test_gemm`, `test_int8_gemm`, `test_layernorm`, and `test_attention` need a GPU. A successful device query that
 reports zero devices, or CUDA's explicit `cudaErrorNoDevice`, prints
 `SKIPPED: no CUDA device` and exits 0, so CTest counts them as passed.
 Other `cudaGetDeviceCount` failures, including insufficient-driver and
@@ -161,16 +161,13 @@ cancellation.
 
 ```bash
 ./runners/benchmark.sh
-./build/cuda_benchmarks --help
+./build/benchmarks/cuda_benchmarks --help
 bash ./runners/gemm-benchmark.sh
 bash ./runners/layernorm-benchmark.sh
-./build/cuda_attention_benchmarks
+./build/benchmarks/cuda_attention_benchmarks
 ```
 
-The existing binary benchmarks vector add and reduction. The separate GEMM
-benchmark checks each matrix shape against the CPU reference before timing and
-records M, N, K, tile shape, GPU, driver, CUDA runtime, commit and UTC timestamp
-in JSON. The LayerNorm benchmark checks three representative row/feature shapes against the double-precision CPU reference before timing and records shape, epsilon, median/min/p90 latency, GPU, compute capability, driver, CUDA runtime, commit and UTC timestamp in JSON. No result is recorded until it runs on an NVIDIA device. Methodology is in [`docs/methodology.md`](docs/methodology.md).
+The main benchmark checks vector addition, reduction, and softmax against CPU references before timing. The separate GEMM and LayerNorm benchmarks also check their outputs before timing. Dedicated attention and int8 GEMM benchmark binaries are built as well. All benchmark executables are placed under `build/benchmarks/`. The main, GEMM, and LayerNorm runner scripts publish JSON with provenance; the attention and int8 GEMM binaries currently print their results to standard output. No result is recorded until a benchmark runs on an NVIDIA device. Methodology is in [`docs/methodology.md`](docs/methodology.md).
 
 Until a GPU run has been performed, there are no recorded results in this
 repository. [`docs/kaggle-run.md`](docs/kaggle-run.md) is the manual procedure
@@ -215,7 +212,7 @@ include/cuda_kernels/   public launcher APIs (no CUDA types in signatures)
 src/                    kernel implementations
 kernels/                library target
 tests/                  host reference checks + GPU correctness tests
-benchmarks/             timing harness and benchmark binaries
+benchmarks/             timing harness, specialized benchmarks and tests
 pr-confidence/          PR evidence engine and its offline tests
 pr-scope-guard/         read-only PR title scope and changed-file check
 pr-title/               optional PR title suggestion engine and tests
@@ -227,6 +224,10 @@ format-repair/          approval-gated C/C++/CUDA and Python formatting repair
 issue-landing/          issue landing report engine and offline tests
 squash-merge/           maintainer-approved squash-merge policy engine and tests
 rebase-agent/           safe PR rebase and bounded repair engines with tests
+gpu-ci-policy/           authorization policy for GPU CI
+cuda-issue-intelligence/ issue triage and classification engine
+cuda-review/             CUDA review publisher and offline tests
+repository-steward/      repository maintenance reports
 ```
 
 ## CI
@@ -235,14 +236,15 @@ rebase-agent/           safe PR rebase and bounded repair engines with tests
   YAML with yamllint and GitHub Actions workflows with actionlint, runs the
   host-only CMake build and reference tests, verifies GPU binaries are absent,
   checks runner skip handling, formats C++/CUDA sources, and runs host-side
-  clang-tidy. It also runs offline tests for label review, issue landing, PR
-  evidence, pr-scope-check, format repair, squash-merge policy, and the
-  rebase safety, merge integration, tree inspection, and bounded repair engines.
+  clang-tidy. It also runs offline tests for GPU CI authorization, label review, issue landing,
+  CUDA Issue Intelligence, PR evidence, PR Scope Guard, format repair,
+  squash-merge policy, rebase safety, merge integration, tree inspection,
+  bounded repair, and CUDA Review. It also checks runner skip handling.
   CUDA sources are formatted but not compiled or analyzed here.
 - `python`: GitHub-hosted, runs Ruff lint and format checks, coverage, and the
-  selected Python suites: PR evidence, label review, pr-scope-check, PR title,
-  PR creation, format repair, squash-merge, rebase-agent, repository report,
-  and benchmarks. Issue-landing tests run in the CPU job. Dependency versions are pinned in
+  selected Python suites: PR evidence, label review, PR Scope Guard, PR title,
+  format repair, squash-merge, rebase-agent, benchmarks, repository steward,
+  PR creation, and CUDA Issue Intelligence. Issue-landing tests run in the CPU job. Dependency versions are pinned in
   `requirements-dev.txt`; coverage is reported without a pass threshold. No CUDA
   toolkit is required.
 - `cuda-compile`: GitHub-hosted Ubuntu 22.04 container using the pinned
@@ -286,11 +288,11 @@ rebase-agent/           safe PR rebase and bounded repair engines with tests
   repository variable `CUDA_CI_ENABLED=true` so it is skipped, not queued, until
   that hardware is registered; it has never run. Setup in
   [`docs/hardware.md`](docs/hardware.md).
-- `codeql`: C/C++ static analysis on the hosted runner, using CodeQL's
-  `build-mode: none` so no CUDA toolkit is needed. Two known limitations: it does
+- `codeql`: C/C++ and GitHub Actions static analysis on the hosted runner,
+  using CodeQL's `build-mode: none` for C/C++ so no CUDA toolkit is needed. Two known limitations: it does
   not extract `.cu` files, so `src/vecadd.cu` and `src/reduce.cu` are never
   scanned; and it reported zero results on deliberately planted bounds bugs,
-  including one in a scanned `.cpp` file. It covers no kernel code and is not
+  including one in a scanned `.cpp` file. It covers no `.cu` kernel implementation code and is not
   relied on as a safety net; the CPU job's host-side clang-tidy is complementary
   and covers `tests/test_host.cpp` and the CUDA-free public headers only. CodeQL
   is kept as a scheduled check for when query coverage improves.
