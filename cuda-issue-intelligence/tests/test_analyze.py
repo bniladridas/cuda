@@ -6,7 +6,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from engine.analyze import AssessmentError, RepositoryReader, validate_result  # noqa: E402
+from engine.analyze import (  # noqa: E402
+    AssessmentError,
+    RepositoryReader,
+    enforce_inspection_gate,
+    validate_result,
+)
 
 
 class RepositoryReaderTests(unittest.TestCase):
@@ -124,6 +129,25 @@ class ModelOutputTests(unittest.TestCase):
             self.reader,
         )
         self.assertEqual(result["verdict"], "unrelated")
+
+    def test_tool_budget_fallback_cannot_close_without_inspection(self):
+        result = validate_result(
+            {
+                "verdict": "unrelated",
+                "confidence": 0.99,
+                "summary": "No meaningful connection.",
+                "suggested_action": "Close as unrelated.",
+                "reasoning": ["The requested domain is absent.", "The repository has a different purpose."],
+                "missing_information": [],
+                "evidence": [
+                    {"path": "a.py", "quote": "def alpha():"},
+                    {"path": "b.py", "quote": "def beta():"},
+                ],
+            },
+            self.reader,
+        )
+        result = enforce_inspection_gate(result, self.reader)
+        self.assertEqual(result["verdict"], "uncertain")
 
 
 if __name__ == "__main__":
