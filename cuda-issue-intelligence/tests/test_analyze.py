@@ -16,8 +16,12 @@ class RepositoryReaderTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         (self.root / "src").mkdir()
         (self.root / "tests").mkdir()
-        (self.root / "src" / "kernel.cu").write_text("__global__ void kernel() {}\n", encoding="utf-8")
-        (self.root / "tests" / "test_kernel.py").write_text("def test_kernel():\n    assert True\n", encoding="utf-8")
+        (self.root / "src" / "kernel.cu").write_text(
+            "__global__ void kernel() {}\n", encoding="utf-8"
+        )
+        (self.root / "tests" / "test_kernel.py").write_text(
+            "def test_kernel():\n    assert True\n", encoding="utf-8"
+        )
         (self.root / "README.md").write_text("# CUDA project\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         self.reader = RepositoryReader(self.root)
@@ -51,8 +55,12 @@ class ModelOutputTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        (self.root / "a.py").write_text("def alpha():\n    return 1\n", encoding="utf-8")
-        (self.root / "b.py").write_text("def beta():\n    return 2\n", encoding="utf-8")
+        (self.root / "a.py").write_text(
+            "def alpha():\n    return 1\n", encoding="utf-8"
+        )
+        (self.root / "b.py").write_text(
+            "def beta():\n    return 2\n", encoding="utf-8"
+        )
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         self.reader = RepositoryReader(self.root)
 
@@ -60,39 +68,51 @@ class ModelOutputTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_verifies_exact_evidence(self):
-        result = validate_result({
-            "verdict": "related",
-            "confidence": 0.9,
-            "summary": "Relevant change.",
-            "suggested_action": "Implement the missing behavior.",
-            "reasoning": ["The implementation is in this repository.", "The tracked source is part of the project."],
-            "missing_information": [],
-            "evidence": [{"path": "a.py", "quote": "def alpha():"}],
-        }, self.reader)
+        result = validate_result(
+            {
+                "verdict": "related",
+                "confidence": 0.9,
+                "summary": "Relevant change.",
+                "suggested_action": "Implement the missing behavior.",
+                "reasoning": [
+                    "The implementation is in this repository.",
+                    "The tracked source is part of the project.",
+                ],
+                "missing_information": [],
+                "evidence": [{"path": "a.py", "quote": "def alpha():"}],
+            },
+            self.reader,
+        )
         self.assertEqual(result["verdict"], "related")
 
     def test_rejects_fabricated_evidence(self):
         with self.assertRaises(AssessmentError):
-            validate_result({
-                "verdict": "related",
-                "confidence": 0.9,
-                "summary": "Relevant change.",
-                "suggested_action": "Investigate.",
-                "reasoning": ["Claim.", "Second supporting point."],
-                "missing_information": [],
-                "evidence": [{"path": "a.py", "quote": "def nonexistent():"}],
-            }, self.reader)
+            validate_result(
+                {
+                    "verdict": "related",
+                    "confidence": 0.9,
+                    "summary": "Relevant change.",
+                    "suggested_action": "Investigate.",
+                    "reasoning": ["Claim.", "Second supporting point."],
+                    "missing_information": [],
+                    "evidence": [{"path": "a.py", "quote": "def nonexistent():"}],
+                },
+                self.reader,
+            )
 
     def test_downgrades_weak_unrelated_verdict(self):
-        result = validate_result({
-            "verdict": "unrelated",
-            "confidence": 0.99,
-            "summary": "No connection.",
-            "suggested_action": "Ask a maintainer.",
-            "reasoning": ["Claim."],
-            "missing_information": [],
-            "evidence": [{"path": "a.py", "quote": "def alpha():"}],
-        }, self.reader)
+        result = validate_result(
+            {
+                "verdict": "unrelated",
+                "confidence": 0.99,
+                "summary": "No connection.",
+                "suggested_action": "Ask a maintainer.",
+                "reasoning": ["Claim.", "Second supporting point."],
+                "missing_information": [],
+                "evidence": [{"path": "a.py", "quote": "def alpha():"}],
+            },
+            self.reader,
+        )
         self.assertEqual(result["verdict"], "uncertain")
 
 
