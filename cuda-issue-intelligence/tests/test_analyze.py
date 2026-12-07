@@ -64,7 +64,12 @@ class ModelOutputTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def read_evidence(self, *paths):
+        for path in paths:
+            self.reader.read_file(path)
+
     def test_verifies_exact_evidence(self):
+        self.read_evidence("a.py")
         result = validate_result(
             {
                 "verdict": "related",
@@ -83,6 +88,7 @@ class ModelOutputTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "related")
 
     def test_rejects_fabricated_evidence(self):
+        self.read_evidence("a.py")
         with self.assertRaises(AssessmentError):
             validate_result(
                 {
@@ -98,6 +104,7 @@ class ModelOutputTests(unittest.TestCase):
             )
 
     def test_downgrades_weak_unrelated_verdict(self):
+        self.read_evidence("a.py")
         result = validate_result(
             {
                 "verdict": "unrelated",
@@ -113,6 +120,7 @@ class ModelOutputTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "uncertain")
 
     def test_accepts_strong_unrelated_verdict_with_two_file_evidence(self):
+        self.read_evidence("a.py", "b.py")
         result = validate_result(
             {
                 "verdict": "unrelated",
@@ -131,6 +139,7 @@ class ModelOutputTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "unrelated")
 
     def test_tool_budget_fallback_cannot_close_without_inspection(self):
+        self.read_evidence("a.py", "b.py")
         result = validate_result(
             {
                 "verdict": "unrelated",
@@ -146,6 +155,7 @@ class ModelOutputTests(unittest.TestCase):
             },
             self.reader,
         )
+        self.reader.read_paths.clear()
         result = enforce_inspection_gate(result, self.reader)
         self.assertEqual(result["verdict"], "uncertain")
 
