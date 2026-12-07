@@ -107,6 +107,24 @@ class ModelOutputTests(unittest.TestCase):
         )
         self.assertEqual(result["verdict"], "uncertain")
 
+    def test_accepts_strong_unrelated_verdict_with_two_file_evidence(self):
+        result = validate_result(
+            {
+                "verdict": "unrelated",
+                "confidence": 0.99,
+                "summary": "No meaningful connection.",
+                "suggested_action": "Close as unrelated.",
+                "reasoning": ["The requested domain is absent.", "The repository has a different purpose."],
+                "missing_information": [],
+                "evidence": [
+                    {"path": "a.py", "quote": "def alpha():"},
+                    {"path": "b.py", "quote": "def beta():"},
+                ],
+            },
+            self.reader,
+        )
+        self.assertEqual(result["verdict"], "unrelated")
+
 
 if __name__ == "__main__":
     unittest.main()
