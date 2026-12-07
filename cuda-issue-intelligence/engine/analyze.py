@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Model-driven issue relevance assessment against a read-only repository snapshot."""
+
 import argparse
 import hashlib
 import json
@@ -24,11 +25,14 @@ class AssessmentError(Exception):
 
 
 def api_json(url, token):
-    request = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer " + token,
-        "X-GitHub-Api-Version": "2022-11-28",
-    })
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + token,
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -125,33 +129,68 @@ class RepositoryReader:
 
 
 TOOLS = [
-    {"type": "function", "function": {
-        "name": "list_files", "description": "List tracked repository files, optionally under a directory.",
-        "parameters": {"type": "object", "properties": {"prefix": {"type": "string"}}, "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
-        "name": "read_file", "description": "Read one tracked text file from the repository snapshot.",
-        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
-        "name": "search_code", "description": "Search tracked text files for a literal case-insensitive string.",
-        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"], "additionalProperties": False},
-    }},
+    {
+        "type": "function",
+        "function": {
+            "name": "list_files",
+            "description": "List tracked repository files, optionally under a directory.",
+            "parameters": {
+                "type": "object",
+                "properties": {"prefix": {"type": "string"}},
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read one tracked text file from the repository snapshot.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_code",
+            "description": "Search tracked text files for a literal case-insensitive string.",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
 def call_model(messages, model, key, enable_tools):
     payload = {
-        "model": model, "messages": messages, "temperature": 0, "max_tokens": 5000,
-        "response_format": {"type": "json_object"}, "provider": {"data_collection": "deny"},
+        "model": model,
+        "messages": messages,
+        "temperature": 0,
+        "max_tokens": 5000,
+        "response_format": {"type": "json_object"},
+        "provider": {"data_collection": "deny"},
     }
     if enable_tools:
         payload.update({"tools": TOOLS, "tool_choice": "auto"})
-    request = urllib.request.Request(MODEL_API, data=json.dumps(payload).encode(), headers={
-        "Authorization": "Bearer " + key, "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", ""),
-        "X-Title": "CUDA Issue Intelligence",
-    })
+    request = urllib.request.Request(
+        MODEL_API,
+        data=json.dumps(payload).encode(),
+        headers={
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", ""),
+            "X-Title": "CUDA Issue Intelligence",
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
             data = json.loads(response.read().decode())
@@ -215,11 +254,22 @@ def validate_result(result, reader):
 
 
 def assess(issue, comments, reader, model, key, repo):
-    discussion = [{"author": (c.get("user") or {}).get("login", "unknown"), "body": (c.get("body") or "")[:2000]} for c in comments[-30:]]
+    discussion = [
+        {
+            "author": (c.get("user") or {}).get("login", "unknown"),
+            "body": (c.get("body") or "")[:2000],
+        }
+        for c in comments[-30:]
+    ]
     context = {
         "repository": repo,
-        "issue": {"number": issue["number"], "title": issue.get("title") or "",
-                  "body": (issue.get("body") or "")[:60000], "body_truncated": len(issue.get("body") or "") > 60000, "labels": [x.get("name") for x in issue.get("labels", [])]},
+        "issue": {
+            "number": issue["number"],
+            "title": issue.get("title") or "",
+            "body": (issue.get("body") or "")[:60000],
+            "body_truncated": len(issue.get("body") or "") > 60000,
+            "labels": [x.get("name") for x in issue.get("labels", [])],
+        },
         "recent_discussion": discussion,
         "tracked_file_inventory": reader.list_files(),
     }
@@ -298,9 +348,14 @@ def markdown_report(result, repo, commit, model, digest):
     lines += ["", "### Reasoning", ""] + ["- " + x for x in result["reasoning"]]
     if result["missing_information"]:
         lines += ["", "### Missing information", ""] + ["- " + x for x in result["missing_information"]]
-    lines += ["", "**Suggested action:** " + result["suggested_action"], "",
-              "_AI-assisted triage only. This is not a maintainer decision. Reply with evidence if this assessment is incorrect._",
-              "", "<!-- cuda-issue-intelligence:" + digest + " -->"]
+    lines += [
+        "",
+        "**Suggested action:** " + result["suggested_action"],
+        "",
+        "_AI-assisted triage only. This is not a maintainer decision. Reply with evidence if this assessment is incorrect._",
+        "",
+        "<!-- cuda-issue-intelligence:" + digest + " -->",
+    ]
     return "\n".join(lines)
 
 
@@ -319,12 +374,21 @@ def main():
     if not key:
         raise AssessmentError("OPENROUTER_API_KEY is required")
     result = assess(issue, comments, reader, model, key, repo)
-    commit = subprocess.run(["git", "-C", args.root, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    commit = subprocess.run(
+        ["git", "-C", args.root, "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     digest = issue_digest(issue)
     report = {
-        "repository": repo, "issue_number": number, "issue_digest": digest,
-        "repository_commit": commit, "verdict": result["verdict"],
-        "confidence": result["confidence"], "evidence": result["evidence"],
+        "repository": repo,
+        "issue_number": number,
+        "issue_digest": digest,
+        "repository_commit": commit,
+        "verdict": result["verdict"],
+        "confidence": result["confidence"],
+        "evidence": result["evidence"],
         "markdown": markdown_report(result, repo, commit, model, digest),
     }
     Path(args.report).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
