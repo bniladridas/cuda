@@ -272,9 +272,16 @@ def validation_run_metadata(repository: str, head_sha: str, *, runner=subprocess
     runs = [item for item in response.get("workflow_runs", []) if item.get("head_sha") == head_sha]
     if not runs:
         return {}
+
+    def run_order(item):
+        values = (item.get("run_number"), item.get("run_attempt"), item.get("id"))
+        return tuple(value if type(value) is int and value > 0 else 0 for value in values)
+
+    runs.sort(key=run_order, reverse=True)
     run = runs[0]
     run_id = run.get("id")
-    if not run_id:
+    run_attempt = run.get("run_attempt")
+    if type(run_id) is not int or run_id <= 0 or type(run_attempt) is not int or run_attempt <= 0:
         return {}
     jobs_response = run_gh(
         f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100",
