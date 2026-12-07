@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract a bounded source archive containing only regular files and directories."""
+"""Extract bounded PR archives (20,000 members, 100 MiB per file, 512 MiB total)."""
 
 import argparse
 import os
