@@ -176,7 +176,7 @@ jobs:
             --actor "$ACTOR" \
             --event-head-sha "$EVENT_HEAD_SHA" \
             --default-branch "$DEFAULT_BRANCH" \
-            --config steward/.github/format.yml \
+            --config steward/.github/format-repair.yml \
             --style-file steward/.clang-format --python-config-file steward/pyproject.toml \
             --workdir work \
             --artifact "$ARTIFACT"
