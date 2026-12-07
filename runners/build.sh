@@ -57,7 +57,7 @@ cmake --build "$BUILD_DIR" -j "${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null |
 
 echo
 echo "build: $BUILD_DIR"
-if [ ! -x "$BUILD_DIR/cuda_benchmarks" ]; then
+if [ ! -x "$BUILD_DIR/benchmarks/cuda_benchmarks" ]; then
   echo "note: CUDA kernels were not built (no toolkit). Run tests on a GPU host"
-  echo "      to exercise test_vecadd and test_reduce."
+  echo "      to exercise the GPU tests and benchmarks."
 fi
