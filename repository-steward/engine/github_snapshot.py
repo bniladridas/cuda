@@ -304,7 +304,7 @@ def validation_run_metadata(repository: str, head_sha: str, *, runner=subprocess
         else:
             continue
         check_run_url = job.get("check_run_url") or ""
-        match = re.search(r"/check-runs/(\\d+)$", check_run_url)
+        match = re.search(r"/check-runs/(\d+)$", check_run_url)
         if not match:
             continue
         check_run_id = int(match.group(1))
