@@ -30,7 +30,7 @@ on:
       config-path:
         description: Path to the labels configuration in the caller
         required: false
-        default: .github/labels.yml
+        default: .github/label-review.yml
         type: string
     secrets:
       OPENROUTER_API_KEY:

@@ -43,7 +43,7 @@ The summary report remains available for all detected formatting violations.
 Before first use, create the repository label `format-fix:approved` in
 Issues > Labels. The workflow does not create labels. An authorized maintainer
 can apply it. The repair job checks the event actor against the maintainers
-allowlist in `.github/format.yml`. The label requests a
+allowlist in `.github/format-repair.yml`. The label requests a
 formatting-only commit. It does not approve the pull request.
 
 Before formatting, the repair job requires that the PR is open, targets the
@@ -71,7 +71,7 @@ attempted.
 
 ## Configuration and permissions
 
-`.github/format.yml` pins both formatter versions, the approval label,
+`.github/format-repair.yml` pins both formatter versions, the approval label,
 authorized maintainer logins, supported extensions, and allowed paths. The
 versions must match the workflow installation pins. Python formatting uses
 Ruff's formatter only. Ruff lint autofixes are never run.

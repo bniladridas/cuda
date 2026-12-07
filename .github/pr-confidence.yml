@@ -38,7 +38,7 @@ test_patterns:
 
 security_sensitive_paths:
   - ".github/workflows/**"
-  - ".github/confidence.yml"
+  - ".github/pr-confidence.yml"
   - "runners/**"
   - "labels/engine/**"
   - "confidence/engine/**"
