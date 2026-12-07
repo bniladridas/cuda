@@ -40,7 +40,7 @@ jobs:
         with:
           script: |
             const fs = require("fs");
-            const policy = JSON.parse(fs.readFileSync(".github/cuda-review.json", "utf8"));
+            const policy = JSON.parse(fs.readFileSync(".github/review.json", "utf8"));
             const body = context.payload.comment?.body || "";
             const actor = context.actor;
             const number = context.issue.number;
