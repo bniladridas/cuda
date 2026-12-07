@@ -1,13 +1,16 @@
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine.analyze import (  # noqa: E402
     AssessmentError,
+    assess,
     RepositoryReader,
     enforce_inspection_gate,
     validate_result,
@@ -58,6 +61,7 @@ class ModelOutputTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         (self.root / "a.py").write_text("def alpha():\n    return 1\n", encoding="utf-8")
         (self.root / "b.py").write_text("def beta():\n    return 2\n", encoding="utf-8")
+        (self.root / "c.py").write_text("def gamma():\n    return 3\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         self.reader = RepositoryReader(self.root)
 
@@ -139,25 +143,55 @@ class ModelOutputTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "unrelated")
 
     def test_tool_budget_fallback_cannot_close_without_inspection(self):
-        self.read_evidence("a.py", "b.py")
-        result = validate_result(
-            {
-                "verdict": "unrelated",
-                "confidence": 0.99,
-                "summary": "No meaningful connection.",
-                "suggested_action": "Close as unrelated.",
-                "reasoning": ["The requested domain is absent.", "The repository has a different purpose."],
-                "missing_information": [],
-                "evidence": [
-                    {"path": "a.py", "quote": "def alpha():"},
-                    {"path": "b.py", "quote": "def beta():"},
+        self.assertEqual(len(self.reader.paths), 3)
+        tool_call_count = 0
+
+        def fake_call_model(messages, model, key, enable_tools):
+            nonlocal tool_call_count
+            if not enable_tools:
+                return {
+                    "content": json.dumps(
+                        {
+                            "verdict": "unrelated",
+                            "confidence": 0.99,
+                            "summary": "No meaningful connection.",
+                            "suggested_action": "Close as unrelated.",
+                            "reasoning": [
+                                "The requested domain is absent.",
+                                "The repository has a different purpose.",
+                            ],
+                            "missing_information": [],
+                            "evidence": [
+                                {"path": "a.py", "quote": "def alpha():"},
+                                {"path": "b.py", "quote": "def beta():"},
+                            ],
+                        }
+                    )
+                }
+            path = ("a.py", "b.py")[tool_call_count] if tool_call_count < 2 else None
+            name = "read_file" if path else "list_files"
+            arguments = {"path": path} if path else {}
+            tool_call_count += 1
+            return {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": f"call-{tool_call_count}",
+                        "function": {
+                            "name": name,
+                            "arguments": json.dumps(arguments),
+                        },
+                    }
                 ],
-            },
-            self.reader,
-        )
-        self.reader.read_paths.clear()
-        result = enforce_inspection_gate(result, self.reader)
+            }
+
+        issue = {"number": 7, "title": "Unrelated request", "body": "Please add feature X."}
+        with patch("engine.analyze.call_model", side_effect=fake_call_model):
+            result = assess(issue, [], self.reader, "test-model", "test-key", "owner/repo")
+
+        self.assertEqual(tool_call_count, 36)
         self.assertEqual(result["verdict"], "uncertain")
+        self.assertEqual(len(self.reader.read_paths), 2)
 
 
 if __name__ == "__main__":
