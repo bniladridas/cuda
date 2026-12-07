@@ -221,7 +221,12 @@ def validate_result(result, reader):
         if not isinstance(item, dict):
             continue
         path, quote = item.get("path"), item.get("quote")
-        if path not in reader.paths or not isinstance(quote, str) or not 8 <= len(quote) <= 500:
+        if (
+            path not in reader.paths
+            or path not in reader.read_paths
+            or not isinstance(quote, str)
+            or not 8 <= len(quote) <= 500
+        ):
             continue
         try:
             content = (reader.root / path).read_text(encoding="utf-8")
