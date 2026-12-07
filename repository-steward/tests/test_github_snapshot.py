@@ -389,5 +389,40 @@ text
         self.assert_tracked_symlink_rejected("dangling")
 
 
+    def test_validation_metadata_selects_highest_run_attempt_independent_of_api_order(self):
+        responses = [
+            {
+                "workflow_runs": [
+                    {"id": 42, "run_number": 9, "run_attempt": 4, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 2, "head_sha": "abc"},
+                ]
+            },
+            {"jobs": [{"id": 99, "name": "cpu", "runner_name": "ubuntu"}]},
+        ]
+
+        def runner(command, **kwargs):
+            if "actions/runs/" in command[-1]:
+                self.assertIn("actions/runs/43/jobs", command[-1])
+            return SimpleNamespace(returncode=0, stdout=json.dumps(responses.pop(0)), stderr="")
+
+        result = validation_run_metadata("example/repo", "abc", runner=runner)
+        self.assertEqual(result["host_tests"]["workflow_run_id"], 43)
+        self.assertEqual(result["host_tests"]["workflow_run_attempt"], 2)
+
+    def test_validation_metadata_rejects_invalid_run_identity(self):
+        payload = {
+            "workflow_runs": [
+                {"id": True, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
+                {"id": 42, "run_number": 11, "run_attempt": 0, "head_sha": "abc"},
+            ]
+        }
+
+        def runner(*args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+
+        self.assertEqual(validation_run_metadata("example/repo", "abc", runner=runner), {})
+
+
 if __name__ == "__main__":
     unittest.main()
