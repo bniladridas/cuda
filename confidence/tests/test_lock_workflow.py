@@ -9,7 +9,7 @@ import yaml
 
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TESTS_DIR.parents[1]
-WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "lock-merged-pr.yml"
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "lock.yml"
 
 
 class LockMergedPullRequestWorkflowTests(unittest.TestCase):
