@@ -8,8 +8,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = ROOT / ".github" / "workflows" / "format.yml"
-CONFIG = ROOT / ".github" / "format.yml"
+WORKFLOW = ROOT / ".github" / "workflows" / "format-repair.yml"
+CONFIG = ROOT / ".github" / "format-repair.yml"
 
 
 class WorkflowPolicyTests(unittest.TestCase):

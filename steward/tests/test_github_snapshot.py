@@ -141,7 +141,7 @@ text
         def runner(*args, **kwargs):
             return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
 
-        result = workflow_evidence("example/repo", "labels.yml", runner=runner)
+        result = workflow_evidence("example/repo", "label-review.yml", runner=runner)
         self.assertEqual(result["state"], "success")
         self.assertEqual(result["head_sha"], "abc")
         self.assertIn("Approval is not inferred", result["details"])
@@ -262,7 +262,7 @@ text
             calls.append(command[-1])
             return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
 
-        result = workflow_evidence("example/repo", "labels.yml", "new", runner=runner)
+        result = workflow_evidence("example/repo", "label-review.yml", "new", runner=runner)
         self.assertEqual(result["head_sha"], "new")
         self.assertEqual(result["expected_sha"], "new")
         self.assertEqual(result["state"], "failure")
