@@ -182,3 +182,25 @@ if the PR head changes while the description is being generated.
 The refresh uses `pull_request_target` and checks out only the trusted default
 branch. It must not check out the pull request head or execute pull-request
 scripts while the GitHub App token or OpenRouter key is available.
+
+
+## CUDA Issue Intelligence
+
+The CUDA Issue Intelligence workflow assesses new, edited, and reopened issues
+against a read-only snapshot of the tracked repository. The configured model
+can inspect the file inventory, search source files, and read implementation,
+tests, workflows, and documentation. It must cite exact repository text, and
+the publisher verifies those quotations before posting an assessment as the
+CUDA Actions GitHub App.
+
+The App installation must grant **Issues: read and write** permission. The
+workflow requests only issue write access from the App token and keeps the
+model analysis job read-only. Configure `OPENROUTER_API_KEY` and
+`CUDA_REVIEW_MODEL` using the existing CUDA Review settings.
+
+Assessments are advisory. Uncertain, already-implemented, and duplicate
+verdicts do not close issues. Automatic closure is disabled unless the
+repository variable `CUDA_ISSUE_BOT_AUTO_CLOSE` is explicitly set to
+`true`. Even then, only an unrelated verdict with at least 98% model
+confidence and verified evidence from multiple files can be closed. The
+publisher rechecks the issue title and body digest before posting or closing.
