@@ -3,6 +3,8 @@ name: CUDA Issue Intelligence
 on:
   issues:
     types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
 
 permissions:
   contents: read
@@ -13,7 +15,10 @@ concurrency:
 
 jobs:
   analyze:
-    if: github.event.issue.pull_request == null && github.event.issue.state == 'open'
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      github.actor != 'cuda-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
