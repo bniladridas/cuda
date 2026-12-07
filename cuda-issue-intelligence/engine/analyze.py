@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import subprocess
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -207,6 +206,10 @@ def validate_result(result, reader):
         if not isinstance(value, list) or len(value) > 8:
             raise AssessmentError("invalid model " + key)
         result[key] = [str(x)[:600] for x in value if str(x).strip()]
+    if not 2 <= len(result["reasoning"]) <= 6:
+        raise AssessmentError("model must provide 2 to 6 reasoning points")
+    if len(result["missing_information"]) > 5:
+        raise AssessmentError("model provided too many missing-information points")
     return result
 
 
