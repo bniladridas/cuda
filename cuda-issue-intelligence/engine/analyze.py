@@ -236,7 +236,9 @@ def assess(issue, comments, reader, model, key, repo):
     )
     messages = [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
     calls = 0
-    while calls < MAX_TOOL_CALLS:
+    rounds = 0
+    while calls < MAX_TOOL_CALLS and rounds < MAX_TOOL_CALLS + 3:
+        rounds += 1
         message = call_model(messages, model, key, True)
         tool_calls = message.get("tool_calls") or []
         if not tool_calls:
@@ -256,7 +258,9 @@ def assess(issue, comments, reader, model, key, repo):
             except json.JSONDecodeError:
                 args = {}
             name = function.get("name")
-            if name == "list_files":
+            if calls >= MAX_TOOL_CALLS:
+                output = {"error": "tool-call budget reached"}
+            elif name == "list_files":
                 output = reader.list_files(args.get("prefix", ""))
             elif name == "read_file":
                 output = reader.read_file(args.get("path", ""))
@@ -266,8 +270,6 @@ def assess(issue, comments, reader, model, key, repo):
                 output = {"error": "unsupported tool"}
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(output, ensure_ascii=False)})
             calls += 1
-            if calls >= MAX_TOOL_CALLS:
-                break
     messages.append({"role": "user", "content": "Tool-call budget reached. Return evidence-backed JSON now; use uncertain if needed."})
     final = call_model(messages, model, key, False)
     try:
@@ -276,7 +278,7 @@ def assess(issue, comments, reader, model, key, repo):
         raise AssessmentError("invalid final assessment") from exc
 
 
-def markdown_report(result, repo, commit, model):
+def markdown_report(result, repo, commit, model, digest):
     lines = [
         "## CUDA Issue Intelligence assessment", "",
         f"**Verdict:** {result['verdict']}  ",
@@ -293,7 +295,8 @@ def markdown_report(result, repo, commit, model):
     if result["missing_information"]:
         lines += ["", "### Missing information", ""] + ["- " + x for x in result["missing_information"]]
     lines += ["", "**Suggested action:** " + result["suggested_action"], "",
-              "_AI-assisted triage only. This is not a maintainer decision. Reply with evidence if this assessment is incorrect._"]
+              "_AI-assisted triage only. This is not a maintainer decision. Reply with evidence if this assessment is incorrect._",
+              "", "<!-- cuda-issue-intelligence:" + digest + " -->"]
     return "\n".join(lines)
 
 
@@ -313,11 +316,12 @@ def main():
         raise AssessmentError("OPENROUTER_API_KEY is required")
     result = assess(issue, comments, reader, model, key, repo)
     commit = subprocess.run(["git", "-C", args.root, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    digest = issue_digest(issue)
     report = {
-        "repository": repo, "issue_number": number, "issue_digest": issue_digest(issue),
+        "repository": repo, "issue_number": number, "issue_digest": digest,
         "repository_commit": commit, "verdict": result["verdict"],
         "confidence": result["confidence"], "evidence": result["evidence"],
-        "markdown": markdown_report(result, repo, commit, model),
+        "markdown": markdown_report(result, repo, commit, model, digest),
     }
     Path(args.report).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Assessed issue #{number}: {result['verdict']} ({result['confidence']:.2f})")
