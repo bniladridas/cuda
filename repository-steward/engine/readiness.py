@@ -19,6 +19,54 @@ def _artifact_check(state, reason):
     return {"state": state, "reason": reason}
 
 
+def _validated_run_order(item):
+    """Return a sortable run identity only when GitHub metadata is well-formed."""
+    metadata = item.metadata if isinstance(item.metadata, dict) else {}
+    run_id = metadata.get("workflow_run_id")
+    attempt = metadata.get("workflow_run_attempt")
+    if type(run_id) is not int or run_id <= 0 or type(attempt) is not int or attempt <= 0:
+        return None
+    return run_id, attempt
+
+
+def _stable_evidence_key(item):
+    """Choose reproducible explanatory text when evidence has equal authority."""
+    return (
+        item.state.value,
+        item.source,
+        item.url,
+        item.details,
+    )
+
+
+def _select_current_evidence(current):
+    """Select the latest validated run, or fail closed when conflicting evidence is ambiguous."""
+    if len(current) == 1:
+        return current[0].state.value, current[0].details or current[0].source or current[0].state.value
+
+    ranked = [( _validated_run_order(item), item) for item in current]
+    if all(order is not None for order, _ in ranked):
+        latest_order = max(order for order, _ in ranked)
+        latest = [item for order, item in ranked if order == latest_order]
+        states = {item.state.value for item in latest}
+        if len(states) > 1:
+            return "unknown", (
+                "conflicting current evidence for the latest workflow run "
+                f"{latest_order[0]} attempt {latest_order[1]}"
+            )
+    else:
+        states = {item.state.value for item in current}
+        if len(states) > 1:
+            return "unknown", "conflicting current evidence has no complete, validated workflow run metadata"
+        latest = current
+
+    item = min(latest, key=_stable_evidence_key)
+    reason = item.details or item.source or item.state.value
+    if len(latest) > 1:
+        reason = f"{reason} (selected deterministically from equivalent current evidence)"
+    return item.state.value, reason
+
+
 def _validate_policy(policy):
     """Return normalized policy values or a field-specific validation error."""
     if policy is None:
@@ -108,9 +156,7 @@ def evaluate_readiness(
             state = "unknown" if candidates else "unavailable"
             reason = "no evidence tied to the observed head SHA"
         else:
-            item = current[-1]
-            state = item.state.value
-            reason = item.details or item.source or state
+            state, reason = _select_current_evidence(current)
         record(kind, state, reason)
 
     required_docs = validated_policy["required_docs"]
@@ -132,7 +178,7 @@ def evaluate_readiness(
         health_state = (
             "failure"
             if errors
-            else ("warning" if warnings and validated_policy["block_on_health_warnings"] else "success")
+            else ( "warning" if warnings and validated_policy["block_on_health_warnings"] else "success")
         )
         record(
             "repository_health",
@@ -152,7 +198,7 @@ def evaluate_readiness(
             state = (
                 "success"
                 if reports and valid_count == len(reports)
-                else ("failure" if invalid_count else "unavailable")
+                else ( "failure" if invalid_count else "unavailable")
             )
             reason = f"{valid_count} valid benchmark result(s), {max(invalid_count, 0)} incomplete or invalid"
             record("benchmark_integrity", state, reason)
