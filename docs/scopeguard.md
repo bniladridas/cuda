@@ -49,9 +49,9 @@ fails configuration validation, so drift is caught before the report runs.
 
 ## Running by hand
 
-Use Actions, **PR Scope**, Run workflow, and enter a pull request number.
-The report appears in the run summary and as the `scopeguard-evidence`
-artifact.
+Use Actions, **Scope Guard**, Run workflow, and enter a pull request number.
+The stable check name is `scopeguard-check`. The report appears in the run
+summary and as the `scopeguard-evidence` artifact.
 
 ## Limitations
 
