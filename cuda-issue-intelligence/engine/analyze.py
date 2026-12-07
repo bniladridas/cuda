@@ -17,7 +17,7 @@ MODEL_API = "https://openrouter.ai/api/v1/chat/completions"
 MAX_TOOL_CALLS = 36
 MAX_READ_BYTES = 24000
 MAX_TOOL_OUTPUT = 360000
-VERDICTS = {"related", "unrelated", "uncertain", "already_implemented", "duplicate"}
+VERDICTS = {"related", "unrelated", "uncertain", "already_implemented"}
 
 
 class AssessmentError(Exception):
@@ -282,8 +282,8 @@ def assess(issue, comments, reader, model, key, repo):
         "relevant implementation and adjacent tests. Read at least 3 files unless the repository has fewer. "
         "For a missing feature, inspect relevant modules and integration points. Distinguish repository "
         "relevance from technical correctness. Vague issues are not automatically unrelated. Verdicts: "
-        "related, unrelated, uncertain, already_implemented, duplicate. Use unrelated only with exceptionally "
-        "strong evidence. Duplicate requires a verified issue reference. Return JSON only with verdict, "
+        "related, unrelated, uncertain, or already_implemented. Use unrelated only with exceptionally "
+        "strong evidence. Return JSON only with verdict, "
         "confidence (0..1), summary, reasoning (2..6 strings), evidence (1..8 objects containing path and "
         "an exact short quote from that file), missing_information (0..5 strings), suggested_action. "
         "Never invent paths, symbols, tests, or duplicate issue numbers. If evidence is insufficient, use uncertain."
