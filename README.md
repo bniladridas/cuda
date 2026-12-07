@@ -165,6 +165,7 @@ cancellation.
 bash ./runners/gemm-benchmark.sh
 bash ./runners/layernorm-benchmark.sh
 ./build/benchmarks/cuda_attention_benchmarks
+./build/benchmarks/cuda_int8_gemm_benchmarks
 ```
 
 The main benchmark checks vector addition, reduction, and softmax against CPU references before timing. The separate GEMM and LayerNorm benchmarks also check their outputs before timing. Dedicated attention and int8 GEMM benchmark binaries are built as well. All benchmark executables are placed under `build/benchmarks/`. The main, GEMM, and LayerNorm runner scripts publish JSON with provenance; the attention and int8 GEMM binaries currently print their results to standard output. No result is recorded until a benchmark runs on an NVIDIA device. Methodology is in [`docs/methodology.md`](docs/methodology.md).
@@ -239,8 +240,7 @@ repository-steward/      repository maintenance reports
   clang-tidy. It also runs offline tests for GPU CI authorization, label review, issue landing,
   CUDA Issue Intelligence, PR evidence, PR Scope Guard, format repair,
   squash-merge policy, rebase safety, merge integration, tree inspection,
-  bounded repair, and CUDA Review. It also checks runner skip handling.
-  CUDA sources are formatted but not compiled or analyzed here.
+  bounded repair, and CUDA Review.   CUDA sources are formatted but not compiled or analyzed here.
 - `python`: GitHub-hosted, runs Ruff lint and format checks, coverage, and the
   selected Python suites: PR evidence, label review, PR Scope Guard, PR title,
   format repair, squash-merge, rebase-agent, benchmarks, repository steward,
@@ -290,9 +290,9 @@ repository-steward/      repository maintenance reports
   [`docs/hardware.md`](docs/hardware.md).
 - `codeql`: C/C++ and GitHub Actions static analysis on the hosted runner,
   using CodeQL's `build-mode: none` for C/C++ so no CUDA toolkit is needed. Two known limitations: it does
-  not extract `.cu` files, so `src/vecadd.cu` and `src/reduce.cu` are never
+  not extract `.cu` files, so CUDA kernel implementation files are not
   scanned; and it reported zero results on deliberately planted bounds bugs,
-  including one in a scanned `.cpp` file. It covers no `.cu` kernel implementation code and is not
+  including one in a scanned `.cpp` file. It does not cover `.cu` kernel implementation code and is not
   relied on as a safety net; the CPU job's host-side clang-tidy is complementary
   and covers `tests/test_host.cpp` and the CUDA-free public headers only. CodeQL
   is kept as a scheduled check for when query coverage improves.
