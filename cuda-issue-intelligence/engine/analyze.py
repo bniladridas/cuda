@@ -253,6 +253,16 @@ def validate_result(result, reader):
     return result
 
 
+def enforce_inspection_gate(result, reader):
+    required = min(3, len(reader.paths))
+    if len(reader.read_paths) < required:
+        result["verdict"] = "uncertain"
+        result["suggested_action"] = (
+            "Human review required; the model did not inspect enough repository files."
+        )
+    return result
+
+
 def assess(issue, comments, reader, model, key, repo):
     discussion = [
         {
@@ -311,7 +321,7 @@ def assess(issue, comments, reader, model, key, repo):
                     }
                 )
                 continue
-            return validate_result(result, reader)
+            return enforce_inspection_gate(validate_result(result, reader), reader)
         messages.append(message)
         for call in tool_calls:
             function = call.get("function") or {}
@@ -342,7 +352,8 @@ def assess(issue, comments, reader, model, key, repo):
     )
     final = call_model(messages, model, key, False)
     try:
-        return validate_result(json.loads(final.get("content") or ""), reader)
+        result = validate_result(json.loads(final.get("content") or ""), reader)
+        return enforce_inspection_gate(result, reader)
     except (json.JSONDecodeError, TypeError) as exc:
         raise AssessmentError("invalid final assessment") from exc
 
