@@ -3,7 +3,7 @@
 This is the Git-operation layer for issue #79. It is separate from the
 model-assisted repair agent and never approves or merges a pull request.
 
-The repository workflow `.github/workflows/rebase-approved.yml` invokes a
+The repository workflow `.github/workflows/rebase.yml` invokes a
 real Git rebase when a maintainer adds `rebase:approved`. It checks the actor
 against the trusted maintainer list, verifies the exact PR head SHA, captures
 the live base-branch SHA, rejects forks and protected branches, and pushes
@@ -91,7 +91,7 @@ Run it with a read-only token:
       --repository owner/repo --pull-request 123 \
       --output conflict-inspection.json
 
-The read-only `merge-conflict-check` workflow (`.github/workflows/conflict-inspection.yml`) remains
+The read-only `merge-conflict-check` workflow (`.github/workflows/inspect.yml`) remains
 available through manual `workflow_dispatch`. It checks out only the trusted
 base SHA, has read-only repository permissions, executes no PR code, and
 uploads the JSON report as an artifact. It does not update a branch.
@@ -101,7 +101,7 @@ distinguishes tree inventory from actual Git rebase/merge outcomes.
 
 ## Maintainer-dispatched repair workflow
 
-The end-to-end caller is the `pr-repair` workflow (`.github/workflows/pr-repair.yml`).
+The end-to-end caller is the `pr-repair` workflow (`.github/workflows/repair.yml`).
 It is a manual workflow and is available for dispatch only after the workflow
 has landed on the repository's default branch.
 
@@ -187,7 +187,7 @@ necessary. The first successful run should be on a low-risk CPU-only PR.
 
 ## Review-comment feedback proposals
 
-The `review-feedback` workflow (`.github/workflows/review-feedback.yml`) runs on submitted PR reviews and
+The `review-feedback` workflow (`.github/workflows/feedback.yml`) runs on submitted PR reviews and
 new inline review comments for same-repository, non-draft PRs. It snapshots the
 exact event head/base SHAs without executing PR code, extracts the reviewer
 text and inline diff context, verifies the live Git Trees API state, and asks
@@ -203,14 +203,14 @@ file. The final protected-environment approval remains mandatory.
 ## Conflict resolution
 
 The `conflict:resolve` label starts the `conflict-resolution` workflow
-(`.github/workflows/ai-conflict-resolution.yml`). It is separate from
+(`.github/workflows/conflict.yml`). It is separate from
 `rebase:approved`: the latter performs a normal Git rebase and aborts on
 conflict, while the former explicitly authorizes a bounded model-assisted
 attempt to resolve textual conflicts during a rebase.
 
 The workflow:
 
-1. Accepts only a maintainer in the trusted `.github/squash-merge.json`
+1. Accepts only a maintainer in the trusted `.github/squash.json`
    allowlist and an open, non-draft, same-repository PR targeting `main`.
 2. Rejects protected PR branches and pins the exact PR head and live base
    commit before doing any work.
@@ -232,7 +232,7 @@ Configure the existing `OPENROUTER_API_KEY` secret and
 `PR_REBASE_TOKEN` secret. The latter needs contents write access. Configure
 the `pr-repair-write` environment with required reviewers and prevent
 self-review where available. The actor who applies `conflict:resolve` must
-be listed in `.github/squash-merge.json`.
+be listed in `.github/squash.json`.
 
 This is a guarded conflict-resolution proposal, not proof of semantic
 correctness. Review the uploaded patch and report before approving the

@@ -37,7 +37,7 @@ jobs:
   # the host references are correct, C++ and CUDA sources are formatted, host
   # C++ passes clang-tidy, the CUDA test binaries are absent rather than
   # silently passing, the workflow and repository YAML pass actionlint and
-  # yamllint, and the labels, PR confidence, PR Scope Guard, formatting
+  # yamllint, and the labels, confidence, scope guard, formatting
   # repair, squash, rebase safety, and CUDA Review engines pass their tests.
   # Python-only PR title and PR creation suites run in the separate Python job.
   cpu:
@@ -98,12 +98,12 @@ jobs:
       - name: Test CUDA Issue Intelligence
         run: python3 -m unittest discover -s issueintel/tests
 
-      - name: Test the PR confidence engine
+      - name: Test the confidence engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2
           python3 -m unittest discover -s confidence/tests
 
-      - name: Test the PR Scope Guard engine
+      - name: Test the scope guard engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2 jsonschema==4.23.0
           python3 -m unittest discover -s scopeguard/tests
@@ -260,7 +260,7 @@ jobs:
   # corresponding trusted pull_request_target assessment succeeds for the
   # exact PR head SHA.
   confidence-policy:
-    name: PR Confidence
+    name: Confidence
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -271,12 +271,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPSTREAM_CHECK: pr-evidence
+          UPSTREAM_CHECK: confidence-evidence
+          LEGACY_UPSTREAM_CHECK: pr-evidence
         run: |
           set -euo pipefail
           for attempt in $(seq 1 40); do
             state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
-              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
+              [.check_runs[] | select(.name == env.UPSTREAM_CHECK or .name == env.LEGACY_UPSTREAM_CHECK)] |
               if length == 0 then "missing"
               else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
               end
@@ -291,7 +292,7 @@ jobs:
           exit 1
 
   pr-scope-policy:
-    name: PR Scope Guard
+    name: Scope Guard
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -302,12 +303,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPSTREAM_CHECK: pr-scope-check
+          UPSTREAM_CHECK: scopeguard-check
+          LEGACY_UPSTREAM_CHECK: pr-scope-check
         run: |
           set -euo pipefail
           for attempt in $(seq 1 40); do
             state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
-              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
+              [.check_runs[] | select(.name == env.UPSTREAM_CHECK or .name == env.LEGACY_UPSTREAM_CHECK)] |
               if length == 0 then "missing"
               else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
               end

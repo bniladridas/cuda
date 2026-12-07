@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "scopeguard" / "engine"))
 import scope_guard
 
 CONFIG_PATH = REPO_ROOT / ".github" / "scopeguard.yml"
-REGISTRY_PATH = REPO_ROOT / ".github" / "pr-scopes.json"
+REGISTRY_PATH = REPO_ROOT / ".github" / "scopes.json"
 CLEAN_FIXTURE = TESTS_DIR / "fixtures" / "clean.json"
 MIXED_FIXTURE = TESTS_DIR / "fixtures" / "mixed.json"
 HEAD_SHA = "a" * 40

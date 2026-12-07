@@ -16,7 +16,7 @@ The workflow does not create or recolor repository labels.
 
 ## Merge policy
 
-The trusted policy lives in `.github/squash-merge.json` on the default branch.
+The trusted policy lives in `.github/squash.json` on the default branch.
 Only listed maintainers can trigger the operation. The workflow rejects bots,
 fork PRs, draft or closed PRs, stale heads, non-clean merge states, missing
 approval labels, and outstanding change requests. A separate GitHub review
@@ -24,15 +24,14 @@ approval is not required because applying the label is the maintainer's explicit
 authorization.
 
 The trusted policy explicitly lists required check-run names in
-`.github/squash-merge.json`. Every configured check must be present and have
+`.github/squash.json`. Every configured check must be present and have
 conclusion `success`; pending, skipped, neutral, failed, and missing required
 checks block the merge. Required commit-status contexts can be listed separately.
 The combined commit status must always be successful, including when its status
 list is empty. Optional checks may be skipped when their policy permits it.
 
-The current policy requires `cpu`, `python`, `pr-evidence`,
-`pr-scope-check`, `analyze (c-cpp)`, and `CodeQL`. Update this trusted list
-when repository CI policy changes. GitHub's merge API remains authoritative for
+The current policy requires `cpu`, `python`, `confidence-evidence`, and
+`scopeguard-check`. Update this trusted list when repository CI policy changes. GitHub's merge API remains authoritative for
 branch protection, required reviews, required status checks, and repository
 rulesets. The workflow does not claim to replace those controls. If GitHub
 rejects the squash merge, the workflow does not fall back to another method.

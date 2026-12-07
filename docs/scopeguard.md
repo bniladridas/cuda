@@ -39,7 +39,7 @@ or configuration fails.
 
 ## Path map
 
-`.github/pr-scope-guard.yml` maps every scope in `.github/pr-scopes.json` to
+`.github/scopeguard.yml` maps every scope in `.github/scopes.json` to
 repository-relative globs. Overlaps are intentional. A tool workflow matches
 both `ci` and its tool scope; a tool guide matches both `docs` and its tool
 scope. `ignore` excludes files such as `LICENSE`.
@@ -81,4 +81,4 @@ CI runs both with `python3 -m unittest discover -s scopeguard/tests`.
 ## Turning it off
 
 Disable **PR Scope** in the Actions UI or remove
-`.github/workflows/pr-scope-guard.yml`. Nothing else depends on it.
+`.github/workflows/scopeguard.yml`. Nothing else depends on it.

@@ -27,7 +27,7 @@ If Codex does not respond to the workflow comment, use a human-authored `@codex 
 ## Setup
 
 - Create the repository label `codex:review` (suggested color: `#1F6FEB`).
-- Keep `.github/codex-review.json` synchronized with the maintainers authorized to request reviews.
+- Keep `.github/codex.json` synchronized with the maintainers authorized to request reviews.
 - Ensure the Codex GitHub integration is installed and Code Review is enabled for this repository.
 
 ## Boundaries

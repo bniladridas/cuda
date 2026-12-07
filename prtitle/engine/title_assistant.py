@@ -156,7 +156,7 @@ def main() -> int:
     model = (os.environ.get("OPENROUTER_MODEL") or "openrouter/free").strip()
     if not model or len(model) > 200:
         raise ValueError("configured model must be a non-empty model identifier")
-    registry = json.loads(Path(".github/pr-scopes.json").read_text())
+    registry = json.loads(Path(".github/scopes.json").read_text())
     scopes = registry["scopes"]
     names = {item["name"] for item in scopes}
 

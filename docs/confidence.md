@@ -1,6 +1,6 @@
 # PR evidence
 
-`pr-evidence` is a GitHub Actions check that scores the evidence available
+`confidence-evidence` is a GitHub Actions check that scores the evidence available
 for a pull request from 0 to 5. It publishes the score in the Actions job
 summary, so it appears in the pull request's Checks UI without a conversation
 comment. The check is read-only: it does not post comments, labels, statuses,
@@ -12,9 +12,9 @@ reads.
 
 ## Check contract
 
-- Stable check name: `pr-evidence`. The numeric score is in the summary, not
+- Stable check name: `confidence-evidence`. The numeric score is in the summary, not
   in the name.
-- Job: `.github/workflows/pr-confidence.yml`.
+- Job: `.github/workflows/confidence.yml`.
 - Recompute triggers: `pull_request_target` opened, synchronize, reopened,
   ready_for_review, converted_to_draft and edited; manual `workflow_dispatch`
   with a pull request number. Review submissions and thread resolution do not
@@ -118,7 +118,7 @@ the checks it summarizes required in their own right.
 
 ## Configuration
 
-`.github/pr-confidence.yml` holds the versioned rubric inputs:
+`.github/confidence.yml` holds the versioned rubric inputs:
 
 - `version`: currently `1`.
 - `critical_checks`: non-empty exact check names required for automated
@@ -162,7 +162,7 @@ python confidence/engine/confidence.py \
   --repo OWNER/NAME \
   --pr 123 \
   --head-sha <head-sha> \
-  --config .github/pr-confidence.yml
+  --config .github/confidence.yml
 ```
 
 Add `--wait` to poll the configured checks, `--summary <file>` to append the
@@ -174,13 +174,13 @@ evidence file can be rescored without network access:
 ```bash
 python confidence/engine/confidence.py \
   --evidence evidence.json \
-  --config .github/pr-confidence.yml
+  --config .github/confidence.yml
 ```
 
 ## Requiring the check
 
 In the repository settings, open Branches, edit the rule for `main`, enable
-"Require status checks to pass before merging", and add `pr-evidence` alongside
+"Require status checks to pass before merging", and add `confidence-evidence` alongside
 the checks it summarizes, such as `cpu`, `CodeQL` and `analyze (c-cpp)`.
 
 The name is stable because it is the job name. Requiring it makes hard blockers
@@ -199,8 +199,8 @@ blocker still passes. Keep the underlying checks required in their own right.
 - Test presence and diff size are heuristics. They do not measure test quality.
 - API lists are read up to 100 items and marked `unassessed` when truncated.
 - The run waits for checks that are configured at the time it starts. A check
-  rerun after `pr-evidence` has already finished does not emit a pull request
-  event, so re-run the `pr-evidence` workflow manually with the pull request
+  rerun after `confidence-evidence` has already finished does not emit a pull request
+  event, so re-run the `confidence-evidence` workflow manually with the pull request
   number.
 - Review submissions and thread resolution do not trigger this workflow. Use
   manual dispatch after a review.

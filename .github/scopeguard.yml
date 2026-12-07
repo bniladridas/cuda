@@ -1,6 +1,6 @@
 version: 1
 
-# The scope keys must match .github/pr-scopes.json exactly. A file can match
+# The scope keys must match .github/scopes.json exactly. A file can match
 # more than one scope: a tool workflow is also CI, and a tool guide is also
 # docs. Keep both files in step when a scope is added.
 ignore:
@@ -9,31 +9,31 @@ scopes:
   automation:
     - ".github/actionlint.yaml"
     - ".github/CODEOWNERS"
-    - ".github/pr-scopes.json"
+    - ".github/scopes.json"
     - ".yamllint.yml"
     - ".gitignore"
     - "gitbook-docs.yaml"
     - "runners/**"
     - "format/**"
-    - ".github/format-repair.yml"
-    - ".github/workflows/format-repair.yml"
-    - ".github/workflows/format-suggestions.yml"
-    - "docs/format-repair.md"
+    - ".github/format.yml"
+    - ".github/workflows/format.yml"
+    - ".github/workflows/suggestions.yml"
+    - "docs/format.md"
     - "README.md"
     - ".github/CONTRIBUTING.md"
-    - ".github/pr-scope-guard.yml"
+    - ".github/scopeguard.yml"
     - ".github/workflows/ci.yml"
   format:
     - "format/**"
-    - ".github/format-repair.yml"
-    - ".github/workflows/format-repair.yml"
-    - ".github/workflows/format-suggestions.yml"
-    - "docs/format-repair.md"
+    - ".github/format.yml"
+    - ".github/workflows/format.yml"
+    - ".github/workflows/suggestions.yml"
+    - "docs/format.md"
     - "README.md"
     - ".github/CONTRIBUTING.md"
-    - ".github/pr-scope-guard.yml"
+    - ".github/scopeguard.yml"
     - ".github/workflows/ci.yml"
-    - ".github/pr-scopes.json"
+    - ".github/scopes.json"
   benchmarks:
     - "benchmarks/**"
   build:
@@ -43,14 +43,14 @@ scopes:
   ci:
     - ".github/workflows/**"
   codex-review:
-    - ".github/codex-review.json"
-    - ".github/workflows/codex-review.yml"
-    - "docs/codex-review.md"
+    - ".github/codex.json"
+    - ".github/workflows/codex.yml"
+    - "docs/codex.md"
   review:
     - "review/**"
-    - ".github/cuda-review.json"
-    - ".github/workflows/cuda-review.yml"
-    - "docs/cuda-review.md"
+    - ".github/review.json"
+    - ".github/workflows/review.yml"
+    - "docs/review.md"
   docs:
     - "docs/**"
     - "README.md"
@@ -66,36 +66,36 @@ scopes:
     - "kernels/**"
   labels:
     - "labels/**"
-    - ".github/label-review.yml"
-    - ".github/workflows/label-review.yml"
-    - ".github/workflows/label-review-caller.yml"
-    - "docs/label-review.md"
+    - ".github/labels.yml"
+    - ".github/workflows/labels.yml"
+    - ".github/workflows/labelcaller.yml"
+    - "docs/labels.md"
   confidence:
     - "confidence/**"
-    - ".github/pr-confidence.yml"
-    - ".github/workflows/pr-confidence.yml"
-    - "docs/pr-confidence.md"
+    - ".github/confidence.yml"
+    - ".github/workflows/confidence.yml"
+    - "docs/confidence.md"
   scopeguard:
-    - ".github/pr-scopes.json"
+    - ".github/scopes.json"
     - "scopeguard/**"
-    - ".github/pr-scope-guard.yml"
-    - ".github/workflows/pr-scope-guard.yml"
-    - "docs/pr-scope-guard.md"
+    - ".github/scopeguard.yml"
+    - ".github/workflows/scopeguard.yml"
+    - "docs/scopeguard.md"
   prtitle:
     - "prtitle/**"
-    - ".github/workflows/prtitle-assistant.yml"
-    - "docs/prtitle-assistant.md"
+    - ".github/workflows/titleassistant.yml"
+    - "docs/titleassistant.md"
   rebase:
     - "rebase/**"
     - "docs/rebase.md"
   squash:
     - "squash/**"
-    - ".github/squash-merge.json"
-    - ".github/workflows/squash-merge.yml"
-    - "docs/squash-merge.md"
+    - ".github/squash.json"
+    - ".github/workflows/squash.yml"
+    - "docs/squash.md"
   steward:
     - "steward/**"
     - ".github/workflows/steward.yml"
-    - "docs/steward-architecture.md"
+    - "docs/architecture.md"
   tests:
     - "tests/**"

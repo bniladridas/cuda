@@ -246,13 +246,13 @@ steward/                repository maintenance reports
   host-only CMake build and reference tests, verifies GPU binaries are absent,
   checks runner skip handling, formats C++/CUDA sources, and runs host-side
   clang-tidy. It also runs offline tests for GPU CI authorization, label review,
-  issue landing, CUDA Issue Intelligence, PR evidence, PR Scope Guard, format repair,
-  squash-merge policy, rebase safety, merge integration, tree inspection,
+  issue landing, CUDA Issue Intelligence, PR evidence, scopeguard-check, format repair,
+  squash policy, rebase safety, merge integration, tree inspection,
   bounded repair, and CUDA Review. CUDA sources are formatted but not compiled
   or analyzed here.
 - `python`: GitHub-hosted, runs Ruff lint and format checks, coverage, and the
-  selected Python suites: PR evidence, label review, PR Scope Guard, PR title,
-  format repair, squash-merge, rebase-agent, benchmarks, repository steward,
+  selected Python suites: PR evidence, label review, scopeguard-check, PR title,
+  format repair, squash, rebase, benchmarks, repository steward,
   PR creation, and CUDA Issue Intelligence. Issue-landing tests run in the CPU
   job. Dependency versions are pinned in `requirements-dev.txt`; coverage is reported without a pass threshold. No CUDA
   toolkit is required.
@@ -261,8 +261,8 @@ steward/                repository maintenance reports
   kernel library, all GPU test executables, and the benchmark for architectures
   70, 75, 80, 86, 89, and 90. It does not execute tests or require an NVIDIA
   device. This is compile evidence only, not GPU runtime validation.
-- `pr-evidence`: triggered by pull request activity, waits for the configured
-  checks, and publishes a read-only `pr-evidence` summary in the Checks UI. It
+- `confidence-evidence`: triggered by pull request activity, waits for the configured
+  checks, and publishes a read-only `confidence-evidence` summary in the Checks UI. It
   uses `pull_request_target`, so the workflow and engine come from the base
   branch; it never checks out pull request code and uses a read-only token with
   no secrets. Treat the score as advisory alongside the checks it reads. The
@@ -272,9 +272,9 @@ steward/                repository maintenance reports
   formatting commits require the `format-fix:approved` label from an
   authorized maintainer. Fork PRs remain report-only. It never approves or
   merges a pull request. Details in `docs/format.md`.
-- `pr-scope-check`: read-only and advisory. On pull request activity it
+- `scopeguard-check`: read-only and advisory. On pull request activity it
   compares the title's declared scope with the changed files using
-  `.github/pr-scopes.json` and `.github/scopeguard.yml`, then writes a
+  `.github/scopes.json` and `.github/scopeguard.yml`, then writes a
   summary and JSON artifact. It never comments, labels, approves, blocks or
   merges. Findings do not fail the check.
 - `prcreate`: a manual workflow creates a pull request from an existing
@@ -283,7 +283,7 @@ steward/                repository maintenance reports
   regenerates the description. Both use the CUDA Actions GitHub App and
   trusted default-branch code. Setup and smoke tests are in
   [`docs/pr-creation.md`](docs/pr-creation.md).
-- `squash`: explicit maintainer approval via `squash:approved` triggers a guarded squash-only merge attempt. It validates the maintainer, same-repository target, exact head SHA, independent reviewer approval, and observed checks. GitHub remains authoritative for branch protection and required checks. Formatting approval never authorizes a merge. Setup in [`docs/squash-merge.md`](docs/squash-merge.md).
+- `squash`: explicit maintainer approval via `squash:approved` triggers a guarded squash-only merge attempt. It validates the maintainer, same-repository target, exact head SHA, independent reviewer approval, and observed checks. GitHub remains authoritative for branch protection and required checks. Formatting approval never authorizes a merge. Setup in [`docs/squash.md`](docs/squash.md).
 
 - `pr-lock`: runs when a pull request closes and locks the conversation
   with reason `resolved` only when the pull request was merged. It uses
@@ -310,7 +310,7 @@ steward/                repository maintenance reports
 
 ## Review automation
 
-- `codex-review`: apply `codex:review` to request a Codex PR review. The workflow posts `@codex review` and consumes the label after posting. Codex must be connected and enabled; confirm that it responds to a bot-authored command comment during the first smoke test. Setup in [`docs/codex-review.md`](docs/codex-review.md).
+- `codex-review`: apply `codex:review` to request a Codex PR review. The workflow posts `@codex review` and consumes the label after posting. Codex must be connected and enabled; confirm that it responds to a bot-authored command comment during the first smoke test. Setup in [`docs/codex.md`](docs/codex.md).
 - `pr-rebase`: an authorized maintainer can apply `rebase:approved` to update an open, non-draft, same-repository PR targeting `main`. The workflow verifies the exact PR head and base state, then asks GitHub to update the branch. It uses a write-scoped rebase token and GitHub's signed update commit; it does not merge the PR.
 - `issue-report`: after a PR is merged, generates an auditable report for linked issues and posts it as an issue comment. A manual dispatch can generate a report for one issue. Closing is a separate, optional path requiring the repository variable, an approved report digest, and the protected `landing-close` environment. See [`landing/`](landing/).
 

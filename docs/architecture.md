@@ -18,15 +18,15 @@ source of truth for their own behavior:
 
 | Capability | Existing implementation | Current responsibility |
 | --- | --- | --- |
-| Issue labels | `labels/`, `.github/workflows/label-review.yml` | Propose issue labels; apply only through the configured approval gate |
+| Issue labels | `labels/`, `.github/workflows/labels.yml` | Propose issue labels; apply only through the configured approval gate |
 | Issue landing | `landing/`, `.github/workflows/landing.yml` | Report linked-PR evidence; issue closure is a separate approved operation |
-| PR evidence | `confidence/`, `.github/workflows/pr-confidence.yml` | Read-only evidence score and blocker report |
-| PR scope | `scopeguard/`, `.github/workflows/pr-scope-guard.yml` | Read-only, advisory title-to-file scope report |
-| Formatting | `format/`, `.github/workflows/format-repair.yml` | Report formatting findings; repair requires maintainer authorization |
-| PR review | `review/`, `.github/workflows/cuda-review.yml` | Maintainer-triggered model-assisted review |
-| PR title | `prtitle/`, `.github/workflows/prtitle-assistant.yml` | Title suggestions and validation |
+| PR evidence | `confidence/`, `.github/workflows/confidence.yml` | Read-only evidence score and blocker report |
+| PR scope | `scopeguard/`, `.github/workflows/scopeguard.yml` | Read-only, advisory title-to-file scope report |
+| Formatting | `format/`, `.github/workflows/format.yml` | Report formatting findings; repair requires maintainer authorization |
+| PR review | `review/`, `.github/workflows/review.yml` | Maintainer-triggered model-assisted review |
+| PR title | `prtitle/`, `.github/workflows/titleassistant.yml` | Title suggestions and validation |
 | Rebase and repair | `rebase/`, related workflows | Bounded PR branch operations with explicit authorization and SHA checks |
-| Squash merge | `squash/`, `.github/workflows/squash-merge.yml` | Maintainer-authorized squash-only merge gate |
+| Squash merge | `squash/`, `.github/workflows/squash.yml` | Maintainer-authorized squash-only merge gate |
 | CI and GPU evidence | `.github/workflows/ci.yml`, other validation workflows | Build, test, security, and hardware-specific evidence |
 
 Repository Steward is the read-only coordination application for these
@@ -36,8 +36,8 @@ validation, repository health, benchmark integrity, release readiness, and
 integrations in one report. The engines retain their own entry points,
 configuration, tests, permissions, and audit artifacts. The coordinator does
 not replace their workflows or duplicate their write paths. It reads workflow
-status for Label Review and Issue Landing and per-PR evidence from PR Confidence
-and PR Scope Guard. A successful workflow run is not treated as proof of human
+status for Label Review and Issue Landing and per-PR evidence from Confidence
+and Scope Guard. A successful workflow run is not treated as proof of human
 approval. Validation evidence is tied to the exact observed default-branch
 commit and retains workflow run ID and attempt, job identity, runner
 name/ID/group/labels, and run URL when GitHub exposes them. Runner labels are
@@ -137,7 +137,7 @@ workflow.
   benchmark provenance checks, release-readiness evaluation, and optional
   model summaries.
 - **Read-only adapters:** Label Review and Issue Landing workflow status, plus
-  per-PR pr-evidence and pr-scope-check artifacts. Source findings and
+  per-PR confidence-evidence and scopeguard-check artifacts. Source findings and
   confidence data are preserved as evidence, not authorization.
 - **Operational report:** the workflow uploads the input snapshot and JSON
   report as a 14-day artifact. It runs with read-only repository permissions.

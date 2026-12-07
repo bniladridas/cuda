@@ -9,8 +9,8 @@
   "required_check_runs": [
     "cpu",
     "python",
-    "pr-evidence",
-    "pr-scope-check"
+    "confidence-evidence",
+    "scopeguard-check"
   ],
   "required_status_contexts": []
 }

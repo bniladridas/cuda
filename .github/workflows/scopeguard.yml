@@ -1,4 +1,4 @@
-name: PR Scope
+name: Scope Guard
 
 # pull_request_target loads this workflow and the engine from the default
 # branch, so a pull request cannot alter the code that reads it. The job is
@@ -19,7 +19,7 @@ on:
         type: number
 
 concurrency:
-  group: "pr-scope-guard-${{ github.event.pull_request.number || github.event.inputs.pr_number }}"
+  group: "scopeguard-${{ github.event.pull_request.number || github.event.inputs.pr_number }}"
   cancel-in-progress: true
 
 permissions:
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   scope-guard:
-    name: pr-scope-check
+    name: scopeguard-check
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -61,13 +61,13 @@ jobs:
         env:
           GH_TOKEN: "${{ github.token }}"
           PR_NUMBER: "${{ steps.target.outputs.number }}"
-          ARTIFACT: "${{ runner.temp }}/pr-scope-guard.json"
+          ARTIFACT: "${{ runner.temp }}/scopeguard-evidence.json"
         run: |
           python scopeguard/engine/scope_guard.py \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
             --config .github/scopeguard.yml \
-            --registry .github/pr-scopes.json \
+            --registry .github/scopes.json \
             --summary "$GITHUB_STEP_SUMMARY" \
             --artifact-out "$ARTIFACT"
 
@@ -75,6 +75,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pr-scope-guard-evidence
-          path: "${{ runner.temp }}/pr-scope-guard.json"
+          name: scopeguard-evidence
+          path: "${{ runner.temp }}/scopeguard-evidence.json"
           if-no-files-found: warn
