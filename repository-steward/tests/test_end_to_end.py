@@ -43,12 +43,30 @@ class StewardEndToEndTests(unittest.TestCase):
                 ]
             },
             f"repos/example/cuda/actions/workflows/ci.yml/runs?head_sha={head_sha}&per_page=100": {
-                "workflow_runs": [{"id": 7, "run_number": 3, "run_attempt": 1, "head_sha": head_sha, "name": "CI", "event": "push"}]
+                "workflow_runs": [
+                    {"id": 7, "run_number": 3, "run_attempt": 1, "head_sha": head_sha, "name": "CI", "event": "push"}
+                ]
             },
             "repos/example/cuda/actions/runs/7/attempts/1/jobs?per_page=100": {
                 "jobs": [
-                    {"id": 70, "name": "CPU", "status": "completed", "conclusion": "success", "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/101", "runner_name": "ubuntu", "labels": ["ubuntu-latest"]},
-                    {"id": 71, "name": "GPU", "status": "completed", "conclusion": "skipped", "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/102", "runner_name": None, "labels": ["ubuntu-latest"]},
+                    {
+                        "id": 70,
+                        "name": "CPU",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/101",
+                        "runner_name": "ubuntu",
+                        "labels": ["ubuntu-latest"],
+                    },
+                    {
+                        "id": 71,
+                        "name": "GPU",
+                        "status": "completed",
+                        "conclusion": "skipped",
+                        "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/102",
+                        "runner_name": None,
+                        "labels": ["ubuntu-latest"],
+                    },
                 ]
             },
             f"repos/example/cuda/actions/workflows/label-review.yml/runs?head_sha={head_sha}&per_page=10": {
