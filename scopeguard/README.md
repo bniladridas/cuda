@@ -28,7 +28,7 @@ scopeguard/
 
 ## Configuration
 
-`.github/pr-scopes.json` holds the allowed names and descriptions.
+`.github/scopes.json` holds the allowed names and descriptions.
 `.github/scopeguard.yml` maps each name to repository-relative globs. The
 two scope sets must match exactly; CI fails if one side is missing or extra.
 Paths may overlap: a tool workflow is also CI, and a tool guide is also docs.

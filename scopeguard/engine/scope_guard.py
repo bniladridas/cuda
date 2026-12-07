@@ -501,7 +501,7 @@ def main(argv=None):
     parser.add_argument("--repo", required=True)
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--config", default=".github/scopeguard.yml")
-    parser.add_argument("--registry", default=".github/pr-scopes.json")
+    parser.add_argument("--registry", default=".github/scopes.json")
     parser.add_argument("--fixture")
     parser.add_argument("--summary")
     parser.add_argument("--artifact-out", required=True)
