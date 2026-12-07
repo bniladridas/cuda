@@ -8,7 +8,7 @@ This code applies to project spaces, including GitHub issues, pull requests, dis
 
 ## Reporting
 
-If you experience or witness behavior that violates this code, contact the repository maintainer privately through [GitHub](https://github.com/bniladridas) and ask for a private reporting channel. Please do not post sensitive details in a public issue, pull request, or discussion.
+If you experience or witness behavior that violates this code, email [bniladridas@gmail.com](mailto:bniladridas@gmail.com) privately. Please do not post sensitive details in a public issue, pull request, or discussion.
 
 Reports will be reviewed by the maintainer. The maintainer will handle reports with appropriate discretion and take action considered necessary and proportionate to the circumstances.
 
