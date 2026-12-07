@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
-from tarfile import DIRTYPE, REGTYPE, TarInfo
+from tarfile import DIRTYPE, LNKTYPE, REGTYPE, SYMTYPE, TarInfo
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
@@ -77,6 +77,12 @@ class SafeArchivePathTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sparse"):
             validate_members([member("sparse", pax_headers={"GNU.sparse.map": "0,1"})])
 
+    def test_rejects_symbolic_and_hard_links(self):
+        with self.assertRaisesRegex(ValueError, "non-regular"):
+            validate_members([member("symbolic", SYMTYPE)])
+        with self.assertRaisesRegex(ValueError, "non-regular"):
+            validate_members([member("hard", LNKTYPE)])
+
 
 class SafeArchiveExtractionTests(unittest.TestCase):
     def make_archive(self, root, members):
@@ -106,6 +112,18 @@ class SafeArchiveExtractionTests(unittest.TestCase):
                 extract_safe_archive(archive_path, destination)
             self.assertEqual(list(destination.iterdir()), [])
             self.assertFalse((root / "escape").exists())
+
+    def test_limit_failure_leaves_destination_empty(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive_path = self.make_archive(root, [(member("large.txt", size=4), io.BytesIO(b"data"))])
+            destination = root / "source"
+            destination.mkdir()
+            with patch.object(safe_archive, "MAX_FILE_BYTES", 3):
+                with self.assertRaisesRegex(ValueError, "per-file size limit"):
+                    extract_safe_archive(archive_path, destination)
+            self.assertEqual(list(destination.iterdir()), [])
+            self.assertEqual(list(root.glob(".source.extract-*")), [])
 
     def test_extraction_failure_cleans_staging_and_destination(self):
         with tempfile.TemporaryDirectory() as temp:
