@@ -1,4 +1,4 @@
-# cuda
+# CUDA
 
 [![CPU checks](https://github.com/bniladridas/cuda/actions/workflows/ci.yml/badge.svg)](https://github.com/bniladridas/cuda/actions/workflows/ci.yml)
 ![GPU validation: pending](https://img.shields.io/badge/GPU%20validation-pending-orange)
