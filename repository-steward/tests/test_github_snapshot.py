@@ -155,8 +155,34 @@ text
 
     def test_validation_metadata_is_bound_to_exact_check_run_and_attempt(self):
         responses = [
-            {"workflow_runs": [{"id": 42, "run_number": 9, "run_attempt": 2, "head_sha": "abc", "name": "ci", "event": "push", "html_url": "https://example.invalid/actions/runs/42"}]},
-            {"jobs": [{"id": 99, "name": "gpu", "status": "completed", "conclusion": "success", "check_run_url": "https://api.github.com/repos/example/repo/check-runs/1234", "runner_name": "ephemeral-gpu-1", "runner_id": 7, "runner_group_name": "NVIDIA", "labels": ["self-hosted", "linux", "nvidia"]}]},
+            {
+                "workflow_runs": [
+                    {
+                        "id": 42,
+                        "run_number": 9,
+                        "run_attempt": 2,
+                        "head_sha": "abc",
+                        "name": "ci",
+                        "event": "push",
+                        "html_url": "https://example.invalid/actions/runs/42",
+                    }
+                ]
+            },
+            {
+                "jobs": [
+                    {
+                        "id": 99,
+                        "name": "gpu",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/repo/check-runs/1234",
+                        "runner_name": "ephemeral-gpu-1",
+                        "runner_id": 7,
+                        "runner_group_name": "NVIDIA",
+                        "labels": ["self-hosted", "linux", "nvidia"],
+                    }
+                ]
+            },
         ]
 
         def runner(command, **kwargs):
@@ -383,12 +409,25 @@ text
 
     def test_validation_metadata_selects_highest_run_attempt_independent_of_api_order(self):
         responses = [
-            {"workflow_runs": [
-                {"id": 42, "run_number": 9, "run_attempt": 4, "head_sha": "abc"},
-                {"id": 43, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
-                {"id": 43, "run_number": 10, "run_attempt": 2, "head_sha": "abc"},
-            ]},
-            {"jobs": [{"id": 99, "name": "cpu", "status": "completed", "conclusion": "success", "check_run_url": "https://api.github.com/repos/example/repo/check-runs/4321", "runner_name": "ubuntu"}]},
+            {
+                "workflow_runs": [
+                    {"id": 42, "run_number": 9, "run_attempt": 4, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 2, "head_sha": "abc"},
+                ]
+            },
+            {
+                "jobs": [
+                    {
+                        "id": 99,
+                        "name": "cpu",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/repo/check-runs/4321",
+                        "runner_name": "ubuntu",
+                    }
+                ]
+            },
         ]
 
         def runner(command, **kwargs):
