@@ -37,6 +37,17 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("persist-credentials: false", self.workflow)
         self.assertNotIn("github.event.pull_request.head.ref", self.workflow)
 
+    def test_untrusted_ci_validation_cannot_write_caches_or_reuse_checkout_credentials(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertNotIn("cache: pip", ci)
+        self.assertEqual(ci.count("persist-credentials: false"), 4)
+
+    def test_policy_check_names_match_trusted_assessment_jobs(self):
+        confidence = (ROOT / ".github/workflows/pr-confidence.yml").read_text()
+        scope = (ROOT / ".github/workflows/pr-scope-guard.yml").read_text()
+        self.assertIn("name: pr-evidence", confidence)
+        self.assertIn("name: pr-scope-check", scope)
+
     def test_policy_requires_successful_checks_and_squash_only(self):
         self.assertEqual(self.config["merge_method"], "squash")
         self.assertEqual(
