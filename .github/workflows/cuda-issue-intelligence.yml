@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   analyze:
-    if: github.event.issue.pull_request == null
+    if: github.event.issue.pull_request == null && github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -140,7 +140,7 @@ jobs:
               and len({item.get("path") for item in report.get("evidence", [])}) >= 2
           ):
               subprocess.run([
-                  "gh", "issue", "close", number, "--repo", repo,
+                  "gh", "issue", "close", number, "--repo", repo, "--reason", "not planned",
                   "--comment", "Closed by CUDA Issue Intelligence after a high-confidence, evidence-backed unrelated verdict. Reopen if this assessment missed relevant repository context."
               ], check=True)
           PY
