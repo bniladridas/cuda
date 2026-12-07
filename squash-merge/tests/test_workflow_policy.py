@@ -42,6 +42,11 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn("cache: pip", ci)
         self.assertEqual(ci.count("persist-credentials: false"), 4)
 
+    def test_issue_intelligence_deduplication_trusts_only_app_comments(self):
+        workflow = (ROOT / ".github/workflows/cuda-issue-intelligence.yml").read_text()
+        self.assertIn('select(.user.login == "cuda-actions[bot]")', workflow)
+        self.assertNotIn('"--jq", ".[].body"', workflow)
+
     def test_policy_check_names_match_trusted_assessment_jobs(self):
         confidence = (ROOT / ".github/workflows/pr-confidence.yml").read_text()
         scope = (ROOT / ".github/workflows/pr-scope-guard.yml").read_text()
