@@ -1,7 +1,10 @@
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine.analyze import AssessmentError, RepositoryReader, validate_result
 
