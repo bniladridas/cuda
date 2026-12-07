@@ -12,7 +12,6 @@ from engine.analyze import (  # noqa: E402
     AssessmentError,
     assess,
     RepositoryReader,
-    enforce_inspection_gate,
     validate_result,
 )
 
