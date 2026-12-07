@@ -78,7 +78,6 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          EXPECTED_DIGEST: ${{ github.event.issue.body }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, subprocess
@@ -111,21 +110,37 @@ jobs:
           import json, os, subprocess
           from pathlib import Path
 
+          import hashlib
           report = json.loads(Path("result/issue-assessment.json").read_text())
-          body = report["markdown"]
+          repo = os.environ["REPOSITORY"]
+          number = os.environ["ISSUE_NUMBER"]
+          issue = json.loads(subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/issues/{number}"], text=True
+          ))
+          digest = hashlib.sha256(
+              ((issue.get("title") or "") + "\\n" + (issue.get("body") or "")).encode()
+          ).hexdigest()
+          if digest != report.get("issue_digest"):
+              raise SystemExit("issue changed after analysis; refusing to publish stale assessment")
+          marker = "<!-- cuda-issue-intelligence:" + digest + " -->"
+          comments = subprocess.check_output(
+              ["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments", "--jq", ".[].body"],
+              text=True,
+          )
+          if marker in comments:
+              print("This issue revision already has an assessment; skipping duplicate comment.")
+              raise SystemExit(0)
           subprocess.run([
-              "gh", "issue", "comment", os.environ["ISSUE_NUMBER"],
-              "--repo", os.environ["REPOSITORY"], "--body", body
+              "gh", "issue", "comment", number, "--repo", repo, "--body", report["markdown"]
           ], check=True)
           if (
               os.environ.get("AUTO_CLOSE", "").lower() == "true"
               and report.get("verdict") == "unrelated"
               and report.get("confidence", 0) >= 0.98
-              and report.get("evidence")
+              and len({item.get("path") for item in report.get("evidence", [])}) >= 2
           ):
               subprocess.run([
-                  "gh", "issue", "close", os.environ["ISSUE_NUMBER"],
-                  "--repo", os.environ["REPOSITORY"],
+                  "gh", "issue", "close", number, "--repo", repo,
                   "--comment", "Closed by CUDA Issue Intelligence after a high-confidence, evidence-backed unrelated verdict. Reopen if this assessment missed relevant repository context."
               ], check=True)
           PY
