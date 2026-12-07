@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class SquashMergeWorkflowPolicyTests(unittest.TestCase):
     def setUp(self):
-        self.workflow = (ROOT / ".github/workflows/squash-merge.yml").read_text()
-        self.config = json.loads((ROOT / ".github/squash-merge.json").read_text())
+        self.workflow = (ROOT / ".github/workflows/squash.yml").read_text()
+        self.config = json.loads((ROOT / ".github/squash.json").read_text())
 
     def test_only_approval_label_event_triggers_workflow(self):
         self.assertIn("pull_request_target:", self.workflow)
@@ -43,13 +43,13 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(ci.count("persist-credentials: false"), 4)
 
     def test_issue_intelligence_deduplication_trusts_only_app_comments(self):
-        workflow = (ROOT / ".github/workflows/cuda-issue-intelligence.yml").read_text()
+        workflow = (ROOT / ".github/workflows/issueintel.yml").read_text()
         self.assertIn('select(.user.login == "cuda-actions[bot]")', workflow)
         self.assertNotIn('"--jq", ".[].body"', workflow)
 
     def test_policy_check_names_match_trusted_assessment_jobs(self):
-        confidence = (ROOT / ".github/workflows/pr-confidence.yml").read_text()
-        scope = (ROOT / ".github/workflows/pr-scope-guard.yml").read_text()
+        confidence = (ROOT / ".github/workflows/confidence.yml").read_text()
+        scope = (ROOT / ".github/workflows/scopeguard.yml").read_text()
         self.assertIn("name: pr-evidence", confidence)
         self.assertIn("name: pr-scope-check", scope)
 

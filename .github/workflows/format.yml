@@ -61,7 +61,7 @@ jobs:
           python format/engine/format_repair.py report \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --config .github/format-repair.yml \
+            --config .github/format.yml \
             --style-file .clang-format --python-config-file pyproject.toml \
             --artifact "$ARTIFACT" \
             --summary "$GITHUB_STEP_SUMMARY"
@@ -176,7 +176,7 @@ jobs:
             --actor "$ACTOR" \
             --event-head-sha "$EVENT_HEAD_SHA" \
             --default-branch "$DEFAULT_BRANCH" \
-            --config steward/.github/format-repair.yml \
+            --config steward/.github/format.yml \
             --style-file steward/.clang-format --python-config-file steward/pyproject.toml \
             --workdir work \
             --artifact "$ARTIFACT"

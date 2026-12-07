@@ -40,7 +40,7 @@ class RepairPolicyTests(unittest.TestCase):
 
     def test_rejects_workflow_ci_and_repair_automation_paths(self):
         paths = (
-            ".github/workflows/pr-repair.yml",
+            ".github/workflows/repair.yml",
             "src/.github/actions/build.yml",
             ".circleci/config.yml",
             "rebase/engine/repair_agent.py",

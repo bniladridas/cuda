@@ -69,7 +69,7 @@ class ScopeGuardWorkflowTests(unittest.TestCase):
         self.assertIn("--artifact-out", run)
         self.assertIn("$GITHUB_STEP_SUMMARY", run)
         self.assertIn("scopeguard/engine/scope_guard.py", run)
-        self.assertIn(".github/pr-scope-guard.yml", run)
+        self.assertIn(".github/scopeguard.yml", run)
 
 
 if __name__ == "__main__":

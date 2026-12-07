@@ -90,7 +90,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
             --head-sha "$HEAD_SHA" \
-            --config .github/pr-confidence.yml \
+            --config .github/confidence.yml \
             --summary "$GITHUB_STEP_SUMMARY" \
             --evidence-out "$EVIDENCE_FILE" \
             --wait \

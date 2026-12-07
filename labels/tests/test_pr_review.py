@@ -27,7 +27,7 @@ class PRReviewTests(unittest.TestCase):
             "head_sha": "a" * 40,
             "base_sha": "b" * 40,
             "diff": "diff",
-            "files": [{"filename": ".github/workflows/pr-label-review.yml"}],
+            "files": [{"filename": ".github/workflows/labelreview.yml"}],
             "labels": ["bug"],
             "milestone": None,
             "known_labels": ["bug", "github_actions"],
@@ -40,7 +40,7 @@ class PRReviewTests(unittest.TestCase):
             "rationale": "The workflow change supports this classification.",
             "evidence": [
                 {
-                    "file": ".github/workflows/pr-label-review.yml",
+                    "file": ".github/workflows/labelreview.yml",
                     "quote": "actions/create-github-app-token@v2",
                 }
             ],
@@ -58,7 +58,7 @@ class PRReviewTests(unittest.TestCase):
         self.assertIn("Current labels: `bug`", body)
         self.assertIn("Proposed label additions: `github_actions`", body)
         self.assertIn("Proposed milestone: 4", body)
-        self.assertIn("- `.github/workflows/pr-label-review.yml`:", body)
+        self.assertIn("- `.github/workflows/labelreview.yml`:", body)
         self.assertIn("protected `pr-labels` Environment", body)
 
     def test_inline_code_uses_a_longer_fence_when_needed(self):
