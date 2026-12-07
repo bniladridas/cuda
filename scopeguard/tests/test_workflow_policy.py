@@ -9,7 +9,7 @@ import yaml
 
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TESTS_DIR.parents[1]
-WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "scopeguard.yml"
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "pr-scope-guard.yml"
 
 
 class ScopeGuardWorkflowTests(unittest.TestCase):
@@ -68,6 +68,8 @@ class ScopeGuardWorkflowTests(unittest.TestCase):
         self.assertIn("--pr", run)
         self.assertIn("--artifact-out", run)
         self.assertIn("$GITHUB_STEP_SUMMARY", run)
+        self.assertIn("scopeguard/engine/scope_guard.py", run)
+        self.assertIn(".github/pr-scope-guard.yml", run)
 
 
 if __name__ == "__main__":

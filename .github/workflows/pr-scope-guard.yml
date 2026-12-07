@@ -63,7 +63,7 @@ jobs:
           PR_NUMBER: "${{ steps.target.outputs.number }}"
           ARTIFACT: "${{ runner.temp }}/pr-scope-guard.json"
         run: |
-          python pr-scope-guard/engine/scope_guard.py \
+          python scopeguard/engine/scope_guard.py \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
             --config .github/pr-scope-guard.yml \

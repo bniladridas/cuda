@@ -6,7 +6,7 @@ name: Label Review
 # environment.
 #
 # The calling repository provides:
-#   - a configuration file, by default .github/labels.yml
+#   - a configuration file, by default .github/label-review.yml
 #   - the OPENROUTER_API_KEY secret, optional when no model labels are configured
 #   - an environment named labels with a required reviewer
 #   - LABEL_AGENT_ENABLED=true to post proposals

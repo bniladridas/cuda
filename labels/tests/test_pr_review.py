@@ -13,7 +13,7 @@ import pr_review
 
 class PRReviewTests(unittest.TestCase):
     def test_digest_is_order_independent_for_mapping_keys(self):
-        self.assertEqual(pr_review.digest({"a": 1, "b": 2}), pr_review.digest({"b": 2, "a": 1}))
+        self.assertEqual(\n            pr_review.digest({"a": 1, "b": 2}),\n            pr_review.digest({"b": 2, "a": 1}),\n        )
 
     def test_proposal_comment_formats_identifiers_as_inline_code(self):
         data = {

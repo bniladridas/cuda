@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   review:
-    uses: ./.github/workflows/labels.yml
+    uses: ./.github/workflows/label-review.yml
     permissions:
       contents: read
       issues: write
