@@ -43,7 +43,7 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(ci.count("persist-credentials: false"), 4)
 
     def test_issue_intelligence_deduplication_trusts_only_app_comments(self):
-        workflow = (ROOT / ".github/workflows/issueintel.yml").read_text()
+        workflow = (ROOT / ".github/workflows/cuda-issue-intelligence.yml").read_text()
         self.assertIn('select(.user.login == "cuda-actions[bot]")', workflow)
         self.assertNotIn('"--jq", ".[].body"', workflow)
 
