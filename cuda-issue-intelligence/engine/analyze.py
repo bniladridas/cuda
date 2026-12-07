@@ -257,9 +257,7 @@ def enforce_inspection_gate(result, reader):
     required = min(3, len(reader.paths))
     if len(reader.read_paths) < required:
         result["verdict"] = "uncertain"
-        result["suggested_action"] = (
-            "Human review required; the model did not inspect enough repository files."
-        )
+        result["suggested_action"] = "Human review required; the model did not inspect enough repository files."
     return result
 
 
