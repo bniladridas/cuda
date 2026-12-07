@@ -50,10 +50,7 @@ def _select_current_evidence(current):
         latest = [item for order, item in ranked if order == latest_order]
         states = {item.state.value for item in latest}
         if len(states) > 1:
-            return "unknown", (
-                "conflicting current evidence for the latest workflow run "
-                f"{latest_order[0]} attempt {latest_order[1]}"
-            )
+            return "unknown", f"conflicting current evidence for the latest workflow run {latest_order[0]} attempt {latest_order[1]}"
     else:
         states = {item.state.value for item in current}
         if len(states) > 1:
