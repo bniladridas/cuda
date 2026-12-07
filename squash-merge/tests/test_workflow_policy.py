@@ -41,7 +41,7 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(self.config["merge_method"], "squash")
         self.assertEqual(
             set(self.config["required_check_runs"]),
-            {"cpu", "python", "PR Confidence", "PR Scope Guard"},
+            {"cpu", "python", "pr-evidence", "pr-scope-check"},
         )
         self.assertNotIn("analyze (c-cpp)", self.config["required_check_runs"])
         self.assertNotIn("CodeQL", self.config["required_check_runs"])
