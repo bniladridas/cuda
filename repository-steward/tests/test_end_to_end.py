@@ -38,17 +38,35 @@ class StewardEndToEndTests(unittest.TestCase):
             "repos/example/cuda/branches/main": {"commit": {"sha": head_sha}},
             f"repos/example/cuda/commits/{head_sha}/check-runs?per_page=100": {
                 "check_runs": [
-                    {"name": "CPU", "status": "completed", "conclusion": "success"},
-                    {"name": "GPU", "status": "completed", "conclusion": "skipped"},
+                    {"id": 101, "name": "CPU", "status": "completed", "conclusion": "success"},
+                    {"id": 102, "name": "GPU", "status": "completed", "conclusion": "skipped"},
                 ]
             },
-            f"repos/example/cuda/actions/workflows/ci.yml/runs?head_sha={head_sha}&per_page=5": {
-                "workflow_runs": [{"id": 7, "run_attempt": 1, "head_sha": head_sha, "name": "CI", "event": "push"}]
+            f"repos/example/cuda/actions/workflows/ci.yml/runs?head_sha={head_sha}&per_page=100": {
+                "workflow_runs": [
+                    {"id": 7, "run_number": 3, "run_attempt": 1, "head_sha": head_sha, "name": "CI", "event": "push"}
+                ]
             },
-            "repos/example/cuda/actions/runs/7/jobs?per_page=100": {
+            "repos/example/cuda/actions/runs/7/attempts/1/jobs?per_page=100": {
                 "jobs": [
-                    {"id": 70, "name": "CPU", "runner_name": "ubuntu", "labels": ["ubuntu-latest"]},
-                    {"id": 71, "name": "GPU", "runner_name": None, "labels": ["ubuntu-latest"]},
+                    {
+                        "id": 70,
+                        "name": "CPU",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/101",
+                        "runner_name": "ubuntu",
+                        "labels": ["ubuntu-latest"],
+                    },
+                    {
+                        "id": 71,
+                        "name": "GPU",
+                        "status": "completed",
+                        "conclusion": "skipped",
+                        "check_run_url": "https://api.github.com/repos/example/cuda/check-runs/102",
+                        "runner_name": None,
+                        "labels": ["ubuntu-latest"],
+                    },
                 ]
             },
             f"repos/example/cuda/actions/workflows/label-review.yml/runs?head_sha={head_sha}&per_page=10": {

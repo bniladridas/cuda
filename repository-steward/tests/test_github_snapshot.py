@@ -153,12 +153,13 @@ text
         result = workflow_evidence("example/repo", "issue-landing.yml", runner=runner)
         self.assertEqual(result["state"], "unavailable")
 
-    def test_validation_metadata_is_bound_to_exact_commit_and_runner(self):
+    def test_validation_metadata_is_bound_to_exact_check_run_and_attempt(self):
         responses = [
             {
                 "workflow_runs": [
                     {
                         "id": 42,
+                        "run_number": 9,
                         "run_attempt": 2,
                         "head_sha": "abc",
                         "name": "ci",
@@ -172,6 +173,9 @@ text
                     {
                         "id": 99,
                         "name": "gpu",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/repo/check-runs/1234",
                         "runner_name": "ephemeral-gpu-1",
                         "runner_id": 7,
                         "runner_group_name": "NVIDIA",
@@ -181,16 +185,31 @@ text
             },
         ]
 
-        def runner(*args, **kwargs):
+        def runner(command, **kwargs):
+            if "attempts/2/jobs" in command[-1]:
+                self.assertIn("actions/runs/42/attempts/2/jobs", command[-1])
             return SimpleNamespace(returncode=0, stdout=json.dumps(responses.pop(0)), stderr="")
 
         result = validation_run_metadata("example/repo", "abc", runner=runner)
-        gpu = result["gpu_runtime"]
+        gpu = result[1234]
+        self.assertEqual(gpu["kind"], "gpu_runtime")
+        self.assertEqual(gpu["state"], "success")
         self.assertEqual(gpu["workflow_run_id"], 42)
         self.assertEqual(gpu["workflow_run_attempt"], 2)
         self.assertEqual(gpu["runner_name"], "ephemeral-gpu-1")
         self.assertEqual(gpu["runner_labels"], ["self-hosted", "linux", "nvidia"])
         self.assertEqual(gpu["device_identity"], "not_reported")
+
+    def test_validation_metadata_omits_jobs_without_exact_check_run_ids(self):
+        responses = [
+            {"workflow_runs": [{"id": 42, "run_number": 9, "run_attempt": 1, "head_sha": "abc"}]},
+            {"jobs": [{"id": 99, "name": "cpu", "status": "completed", "conclusion": "success"}]},
+        ]
+
+        def runner(*args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps(responses.pop(0)), stderr="")
+
+        self.assertEqual(validation_run_metadata("example/repo", "abc", runner=runner), {})
 
     def test_validation_metadata_ignores_runs_for_other_commits(self):
         payload = {
@@ -387,6 +406,51 @@ text
 
     def test_tracked_dangling_symlink_is_rejected(self):
         self.assert_tracked_symlink_rejected("dangling")
+
+    def test_validation_metadata_selects_highest_run_attempt_independent_of_api_order(self):
+        responses = [
+            {
+                "workflow_runs": [
+                    {"id": 42, "run_number": 9, "run_attempt": 4, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
+                    {"id": 43, "run_number": 10, "run_attempt": 2, "head_sha": "abc"},
+                ]
+            },
+            {
+                "jobs": [
+                    {
+                        "id": 99,
+                        "name": "cpu",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "check_run_url": "https://api.github.com/repos/example/repo/check-runs/4321",
+                        "runner_name": "ubuntu",
+                    }
+                ]
+            },
+        ]
+
+        def runner(command, **kwargs):
+            if "actions/runs/" in command[-1]:
+                self.assertIn("actions/runs/43/attempts/2/jobs", command[-1])
+            return SimpleNamespace(returncode=0, stdout=json.dumps(responses.pop(0)), stderr="")
+
+        result = validation_run_metadata("example/repo", "abc", runner=runner)
+        self.assertEqual(result[4321]["workflow_run_id"], 43)
+        self.assertEqual(result[4321]["workflow_run_attempt"], 2)
+
+    def test_validation_metadata_rejects_invalid_run_identity(self):
+        payload = {
+            "workflow_runs": [
+                {"id": True, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
+                {"id": 42, "run_number": 11, "run_attempt": 0, "head_sha": "abc"},
+            ]
+        }
+
+        def runner(*args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+
+        self.assertEqual(validation_run_metadata("example/repo", "abc", runner=runner), {})
 
 
 if __name__ == "__main__":

@@ -98,6 +98,15 @@ reported but do not block by default. Missing benchmark or version evidence
 remains unavailable and blocks readiness under the default policy. This module
 only reports readiness; it never publishes a release.
 
+Validation evidence selection is deterministic. Evidence is first filtered to
+the observed head SHA, then the highest validated GitHub workflow run ID and
+run attempt are selected. A rerun attempt takes precedence over an earlier
+attempt of the same run. Conflicting states attached to the latest run are
+reported as unknown. When multiple records lack complete run metadata,
+conflicting states are also unknown. Duplicate or same-state records use a
+stable ordering for explanatory text. Input list order never determines
+readiness.
+
 ## Optional model summary
 
 Model summaries are disabled unless `--model-summary` is explicitly passed and

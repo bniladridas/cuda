@@ -95,6 +95,155 @@ class ReadinessPolicyTests(unittest.TestCase):
     def test_non_object_policy_fails_closed(self):
         self.assert_invalid_policy(["host_tests"], "must be an object")
 
+    def current_evidence(self, state, source, run_id, attempt=1):
+        return Evidence(
+            "host_tests",
+            state,
+            source,
+            "head",
+            "head",
+            metadata={"workflow_run_id": run_id, "workflow_run_attempt": attempt},
+        )
+
+    def test_multiple_current_successes_select_latest_run(self):
+        evidence = [
+            self.current_evidence(State.SUCCESS, "run-10", 10),
+            self.current_evidence(State.SUCCESS, "run-20", 20),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "success")
+        self.assertIn("run-20", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_success_followed_by_failure_uses_latest_run_failure(self):
+        evidence = [
+            self.current_evidence(State.SUCCESS, "older success", 10),
+            self.current_evidence(State.FAILURE, "newer failure", 11),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "failure")
+        self.assertIn("newer failure", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_failure_followed_by_success_uses_latest_run_success(self):
+        evidence = [
+            self.current_evidence(State.FAILURE, "older failure", 10),
+            self.current_evidence(State.SUCCESS, "newer success", 11),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "success")
+        self.assertIn("newer success", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_latest_attempt_wins_within_same_workflow_run(self):
+        evidence = [
+            self.current_evidence(State.FAILURE, "first attempt", 11, 1),
+            self.current_evidence(State.SUCCESS, "rerun", 11, 2),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "success")
+        self.assertIn("rerun", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_conflicting_records_for_latest_run_fail_closed(self):
+        evidence = [
+            self.current_evidence(State.SUCCESS, "success", 12),
+            self.current_evidence(State.FAILURE, "failure", 12),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "unknown")
+        self.assertIn("conflicting current evidence", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_duplicate_records_are_stable(self):
+        item = self.current_evidence(State.SUCCESS, "ci", 12)
+        result = evaluate_readiness(
+            [item, item],
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "success")
+        self.assertIn("ci", result["required_evidence"]["host_tests"]["reason"])
+
+    def test_shuffled_evidence_order_produces_identical_readiness(self):
+        items = [
+            self.current_evidence(State.SUCCESS, "older success", 10),
+            self.current_evidence(State.FAILURE, "newer failure", 11),
+            self.current_evidence(State.PENDING, "oldest pending", 9),
+        ]
+        policy = {
+            "required_kinds": ["host_tests"],
+            "require_benchmark_evidence": False,
+            "require_version_consistency": False,
+        }
+        kwargs = {"health": {"findings": []}, "files": {"README.md": ""}}
+        first = evaluate_readiness(items, policy, **kwargs)
+        second = evaluate_readiness(list(reversed(items)), policy, **kwargs)
+        self.assertEqual(first, second)
+        self.assertEqual(first["required_evidence"]["host_tests"]["state"], "failure")
+
+    def test_conflicting_unranked_evidence_fails_closed(self):
+        evidence = [
+            Evidence("host_tests", State.SUCCESS, "success", "head", "head"),
+            Evidence("host_tests", State.FAILURE, "failure", "head", "head"),
+        ]
+        result = evaluate_readiness(
+            evidence,
+            {
+                "required_kinds": ["host_tests"],
+                "require_benchmark_evidence": False,
+                "require_version_consistency": False,
+            },
+            health={"findings": []},
+            files={"README.md": ""},
+        )
+        self.assertEqual(result["required_evidence"]["host_tests"]["state"], "unknown")
+
 
 if __name__ == "__main__":
     unittest.main()
