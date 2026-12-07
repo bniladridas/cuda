@@ -210,10 +210,7 @@ def collect_state(
         "Accept: application/vnd.github+json",
     )
     checks = [
-        run
-        for page in check_pages
-        for run in page.get("check_runs", [])
-        if run.get("name") != "squash approval gate"
+        run for page in check_pages for run in page.get("check_runs", []) if run.get("name") != "squash approval gate"
     ]
     status_pages = gh_json(
         f"repos/{repo}/commits/{head_sha}/status",
