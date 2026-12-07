@@ -388,7 +388,6 @@ text
     def test_tracked_dangling_symlink_is_rejected(self):
         self.assert_tracked_symlink_rejected("dangling")
 
-
     def test_validation_metadata_selects_highest_run_attempt_independent_of_api_order(self):
         responses = [
             {
