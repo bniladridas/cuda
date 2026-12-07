@@ -36,7 +36,10 @@ class PRReviewTests(unittest.TestCase):
             "confidence": "high",
             "rationale": "The workflow change supports this classification.",
             "evidence": [
-                {"file": ".github/workflows/pr-labels.yml", "quote": "actions/create-github-app-token@v2"}
+                {
+                    "file": ".github/workflows/pr-labels.yml",
+                    "quote": "actions/create-github-app-token@v2",
+                }
             ],
         }
         with tempfile.TemporaryDirectory() as directory:

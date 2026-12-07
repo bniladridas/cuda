@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -e --arg actor "$EVENT_ACTOR" \
-            '.maintainers | index($actor) != null' .github/squash.json >/dev/null
+            '.maintainers | index($actor) != null' .github/squash-merge.json >/dev/null
           gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > pr.json
           jq -e '
             .state == "open" and .merged == false and .draft == false and

@@ -42,7 +42,7 @@ jobs:
           EVENT_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
-          jq -e --arg actor "$EVENT_ACTOR" '.maintainers | index($actor) != null' .github/squash.json >/dev/null
+          jq -e --arg actor "$EVENT_ACTOR" '.maintainers | index($actor) != null' .github/squash-merge.json >/dev/null
           gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > pr.json
 
           jq_args=(

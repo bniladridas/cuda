@@ -61,7 +61,7 @@ jobs:
           python format/engine/format_repair.py report \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --config .github/format.yml \
+            --config .github/format-repair.yml \
             --style-file .clang-format --python-config-file pyproject.toml \
             --artifact "$ARTIFACT" \
             --summary "$GITHUB_STEP_SUMMARY"
