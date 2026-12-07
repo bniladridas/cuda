@@ -288,7 +288,10 @@ def assess(issue, comments, reader, model, key, repo):
         "an exact short quote from that file), missing_information (0..5 strings), suggested_action. "
         "Never invent paths, symbols, tests, or duplicate issue numbers. If evidence is insufficient, use uncertain."
     )
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+    ]
     calls = 0
     rounds = 0
     while calls < MAX_TOOL_CALLS and rounds < MAX_TOOL_CALLS + 3:
@@ -301,7 +304,12 @@ def assess(issue, comments, reader, model, key, repo):
             except json.JSONDecodeError as exc:
                 raise AssessmentError("model returned invalid assessment JSON") from exc
             if len(reader.read_paths) < min(3, len(reader.paths)):
-                messages.append({"role": "user", "content": "Inspect more repository files before deciding. Then return the required JSON."})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Inspect more repository files before deciding. Then return the required JSON.",
+                    }
+                )
                 continue
             return validate_result(result, reader)
         messages.append(message)
@@ -322,9 +330,16 @@ def assess(issue, comments, reader, model, key, repo):
                 output = reader.search_code(args.get("query", ""))
             else:
                 output = {"error": "unsupported tool"}
-            messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(output, ensure_ascii=False)})
+            messages.append(
+                {"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(output, ensure_ascii=False)}
+            )
             calls += 1
-    messages.append({"role": "user", "content": "Tool-call budget reached. Return evidence-backed JSON now; use uncertain if needed."})
+    messages.append(
+        {
+            "role": "user",
+            "content": "Tool-call budget reached. Return evidence-backed JSON now; use uncertain if needed.",
+        }
+    )
     final = call_model(messages, model, key, False)
     try:
         return validate_result(json.loads(final.get("content") or ""), reader)
@@ -334,17 +349,24 @@ def assess(issue, comments, reader, model, key, repo):
 
 def markdown_report(result, repo, commit, model, digest):
     lines = [
-        "## CUDA Issue Intelligence assessment", "",
+        "## CUDA Issue Intelligence assessment",
+        "",
         f"**Verdict:** {result['verdict']}  ",
         f"**Confidence:** {result['confidence']:.0%}  ",
         f"**Model:** {model}  ",
-        f"**Repository snapshot:** {commit}", "",
-        result["summary"], "", "### Repository evidence", "",
+        f"**Repository snapshot:** {commit}",
+        "",
+        result["summary"],
+        "",
+        "### Repository evidence",
+        "",
     ]
     for item in result["evidence"]:
         path = urllib.parse.quote(item["path"])
-        lines += [f"- [{item['path']}](https://github.com/{repo}/blob/{commit}/{path})",
-                  "  > " + item["quote"].replace("\n", " ")]
+        lines += [
+            f"- [{item['path']}](https://github.com/{repo}/blob/{commit}/{path})",
+            "  > " + item["quote"].replace("\n", " "),
+        ]
     lines += ["", "### Reasoning", ""] + ["- " + x for x in result["reasoning"]]
     if result["missing_information"]:
         lines += ["", "### Missing information", ""] + ["- " + x for x in result["missing_information"]]
