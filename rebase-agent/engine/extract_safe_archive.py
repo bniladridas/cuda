@@ -28,14 +28,14 @@ def validate_members(members):
             raise ValueError("duplicate or conflicting path in source archive")
         kinds[normalized] = "directory" if member.isdir() else "file"
 
-    for name, kind in kinds.items():
+    # Checking each member's ancestors catches file-as-parent conflicts
+    # regardless of archive entry order, in O(total path depth).
+    for name in kinds:
         parts = PurePosixPath(name).parts
         for index in range(1, len(parts)):
             parent = PurePosixPath(*parts[:index]).as_posix()
             if kinds.get(parent) == "file":
                 raise ValueError("file/directory path conflict in source archive")
-        if kind == "file" and any(other.startswith(name + "/") for other in kinds if other != name):
-            raise ValueError("file/directory path conflict in source archive")
 
 
 def extract_safe_archive(archive_path, destination):
