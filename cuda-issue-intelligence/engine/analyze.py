@@ -214,11 +214,11 @@ def validate_result(result, reader):
 
 
 def assess(issue, comments, reader, model, key, repo):
-    discussion = [{"author": (c.get("user") or {}).get("login", "unknown"), "body": (c.get("body") or "")[:5000]} for c in comments[-100:]]
+    discussion = [{"author": (c.get("user") or {}).get("login", "unknown"), "body": (c.get("body") or "")[:2000]} for c in comments[-30:]]
     context = {
         "repository": repo,
         "issue": {"number": issue["number"], "title": issue.get("title") or "",
-                  "body": issue.get("body") or "", "labels": [x.get("name") for x in issue.get("labels", [])]},
+                  "body": (issue.get("body") or "")[:60000], "body_truncated": len(issue.get("body") or "") > 60000, "labels": [x.get("name") for x in issue.get("labels", [])]},
         "recent_discussion": discussion,
         "tracked_file_inventory": reader.list_files(),
     }
