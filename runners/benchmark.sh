@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 RESULTS_DIR="${RESULTS_DIR:-$ROOT/benchmarks/results}"
-BIN="$BUILD_DIR/cuda_benchmarks"
+BIN="$BUILD_DIR/benchmarks/cuda_benchmarks"
 tmp=""
 
 cleanup() {
