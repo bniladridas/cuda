@@ -280,7 +280,12 @@ def validation_run_metadata(repository: str, head_sha: str, *, runner=subprocess
     ]
     if not runs:
         return {}
-    runs.sort(key=lambda item: (item.get("run_number", 0), item.get("run_attempt", 0), item.get("id", 0)), reverse=True)
+
+    def run_order(item):
+        values = (item.get("run_number"), item.get("run_attempt"), item.get("id"))
+        return tuple(value if type(value) is int and value > 0 else 0 for value in values)
+
+    runs.sort(key=run_order, reverse=True)
     run = runs[0]
     run_id = run["id"]
     run_attempt = run["run_attempt"]
