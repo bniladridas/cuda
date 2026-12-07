@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-create-${{ inputs.head }}-${{ inputs.base }}
+  group: prcreate-${{ inputs.head }}-${{ inputs.base }}
   cancel-in-progress: false
 
 jobs:
@@ -65,4 +65,4 @@ jobs:
           DRAFT: ${{ inputs.draft }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
-        run: python3 pr-create/engine/create_pr.py
+        run: python3 prcreate/engine/create_pr.py

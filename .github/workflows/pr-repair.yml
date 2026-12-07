@@ -71,7 +71,7 @@ jobs:
           REPAIR_WRITE_ENVIRONMENT_CONFIRMED: ${{ vars.REPAIR_WRITE_ENVIRONMENT_CONFIRMED }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/authorization_gate.py > gate.env
+          python3 rebase/engine/authorization_gate.py > gate.env
           cat gate.env >> "$GITHUB_OUTPUT"
 
   snapshot:
@@ -132,7 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir source
-          python3 rebase-agent/engine/extract_safe_archive.py input/source.tar source
+          python3 rebase/engine/extract_safe_archive.py input/source.tar source
           git -C source init -q
           git -C source config user.name "repair-agent"
           git -C source config user.email "repair-agent@users.noreply.github.com"
@@ -147,10 +147,10 @@ jobs:
           EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/tree_inspector.py \
+          python3 rebase/engine/tree_inspector.py \
             --repository "$REPOSITORY" --pull-request "$PR_NUMBER" \
             --output tree-inspection.json
-          python3 rebase-agent/engine/verify_tree_inspection.py \
+          python3 rebase/engine/verify_tree_inspection.py \
             tree-inspection.json "$EXPECTED_HEAD" "$EXPECTED_BASE"
       - name: Run bounded OpenRouter review and repair proposal
         env:
@@ -161,13 +161,13 @@ jobs:
           REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/write_feedback.py feedback.txt
-          python3 rebase-agent/engine/repair_agent.py \
+          python3 rebase/engine/write_feedback.py feedback.txt
+          python3 rebase/engine/repair_agent.py \
             --source source --diff input/pr.diff --files input/pr-files.txt \
             --feedback feedback.txt --report agent-report.json
           git -C source diff --cached --binary --full-index > proposed.patch
           test -s proposed.patch
-          python3 rebase-agent/engine/verify_agent_report.py agent-report.json
+          python3 rebase/engine/verify_agent_report.py agent-report.json
       - uses: actions/upload-artifact@v7
         with:
           name: repair-proposal
@@ -221,7 +221,7 @@ jobs:
           protected_prefixes = (
               ".github/", ".circleci/", ".buildkite/", ".husky/",
               ".devcontainer/", ".gitlab/", ".teamcity/", "ci/", "hooks/",
-              "scripts/", "deploy/", "infra/", "rebase-agent/",
+              "scripts/", "deploy/", "infra/", "rebase/",
           )
           protected_names = {
               ".gitattributes", ".gitignore", ".gitmodules", ".pre-commit-config.yaml",
@@ -321,7 +321,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir source
-          python3 rebase-agent/engine/extract_safe_archive.py input/final-source.tar source
+          python3 rebase/engine/extract_safe_archive.py input/final-source.tar source
           git -C source init -q
           git -C source config user.name "repair-agent"
           git -C source config user.email "repair-agent@users.noreply.github.com"
@@ -361,12 +361,12 @@ jobs:
           REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/write_feedback.py feedback.txt
-          python3 rebase-agent/engine/repair_agent.py \
+          python3 rebase/engine/write_feedback.py feedback.txt
+          python3 rebase/engine/repair_agent.py \
             --source source --diff input/final.diff \
             --files input/final-files.txt --feedback feedback.txt \
             --report final-review.json --review-only
-          python3 rebase-agent/engine/verify_agent_report.py final-review.json --final
+          python3 rebase/engine/verify_agent_report.py final-review.json --final
       - uses: actions/upload-artifact@v7
         with:
           name: final-review
@@ -425,7 +425,7 @@ jobs:
               exit 1
             fi
           }
-          python3 rebase-agent/engine/verify_agent_report.py review/final-review.json --final
+          python3 rebase/engine/verify_agent_report.py review/final-review.json --final
           git fetch --no-tags origin \
             "refs/heads/$BRANCH:refs/remotes/origin/approved-pr" \
             "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
@@ -464,7 +464,7 @@ jobs:
             echo "unsupported operation" >&2
             exit 1
           fi
-          python3 rebase-agent/engine/write_audit.py
+          python3 rebase/engine/write_audit.py
       - name: Wait for post-update checks and record conclusions
         env:
           GH_TOKEN: ${{ github.token }}
@@ -473,13 +473,13 @@ jobs:
           set -euo pipefail
           for _ in $(seq 1 60); do
             gh api "repos/$GITHUB_REPOSITORY/commits/$RESULT_SHA/check-runs" > checks.json
-            if python3 rebase-agent/engine/checks_complete.py checks.json
+            if python3 rebase/engine/checks_complete.py checks.json
             then
               break
             fi
             sleep 10
           done
-          python3 rebase-agent/engine/summarize_checks.py checks.json audit.json
+          python3 rebase/engine/summarize_checks.py checks.json audit.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

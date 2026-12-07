@@ -11,7 +11,7 @@ on:
         type: number
 
 concurrency:
-  group: format-repair-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  group: format-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -56,12 +56,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.number }}
-          ARTIFACT: ${{ runner.temp }}/format-repair-report.json
+          ARTIFACT: ${{ runner.temp }}/format-report.json
         run: |
-          python format-repair/engine/format_repair.py report \
+          python format/engine/format_repair.py report \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --config .github/format-repair.yml \
+            --config .github/format.yml \
             --style-file .clang-format --python-config-file pyproject.toml \
             --artifact "$ARTIFACT" \
             --summary "$GITHUB_STEP_SUMMARY"
@@ -70,8 +70,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: format-repair-report
-          path: ${{ runner.temp }}/format-repair-report.json
+          name: format-report
+          path: ${{ runner.temp }}/format-report.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -168,15 +168,15 @@ jobs:
           EVENT_HEAD_SHA: ${{ steps.target.outputs.head }}
           ACTOR: ${{ steps.target.outputs.actor }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          ARTIFACT: ${{ runner.temp }}/format-repair-result.json
+          ARTIFACT: ${{ runner.temp }}/format-result.json
         run: |
-          python steward/format-repair/engine/format_repair.py repair \
+          python steward/format/engine/format_repair.py repair \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
             --actor "$ACTOR" \
             --event-head-sha "$EVENT_HEAD_SHA" \
             --default-branch "$DEFAULT_BRANCH" \
-            --config steward/.github/format-repair.yml \
+            --config steward/.github/format.yml \
             --style-file steward/.clang-format --python-config-file steward/pyproject.toml \
             --workdir work \
             --artifact "$ARTIFACT"
@@ -186,7 +186,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.number }}
-          ARTIFACT: ${{ runner.temp }}/format-repair-result.json
+          ARTIFACT: ${{ runner.temp }}/format-result.json
         run: |
           STATUS=$(jq -r '.status' "$ARTIFACT")
           if [[ "$STATUS" != "pushed" ]]; then
@@ -209,7 +209,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.number }}
-          ARTIFACT: ${{ runner.temp }}/format-repair-result.json
+          ARTIFACT: ${{ runner.temp }}/format-result.json
           ACTOR: ${{ steps.target.outputs.actor }}
           CI_STATUS: ${{ steps.ci.outputs.status }}
           CI_COMMIT: ${{ steps.ci.outputs.commit }}

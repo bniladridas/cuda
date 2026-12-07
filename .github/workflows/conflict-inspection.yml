@@ -30,7 +30,7 @@ jobs:
           PR_NUMBER: ${{ inputs.pull_request || github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          python3 rebase-agent/engine/tree_inspector.py \
+          python3 rebase/engine/tree_inspector.py \
             --repository "$REPOSITORY" \
             --pull-request "$PR_NUMBER" \
             --output conflict-inspection.json

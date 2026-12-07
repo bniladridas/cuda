@@ -15,7 +15,7 @@ repository files are not formatted by this bot.
 
 ## Report path
 
-The `format-repair` workflow runs on pull-request open, synchronize, reopen
+The `format` workflow runs on pull-request open, synchronize, reopen
 and ready-for-review events, plus manual dispatch. It checks out the default
 branch with credentials disabled, fetches pull-request metadata and changed
 source contents through the read-only GitHub API, then runs the pinned
@@ -43,7 +43,7 @@ The summary report remains available for all detected formatting violations.
 Before first use, create the repository label `format-fix:approved` in
 Issues > Labels. The workflow does not create labels. An authorized maintainer
 can apply it. The repair job checks the event actor against the maintainers
-allowlist in `.github/format-repair.yml`. The label requests a
+allowlist in `.github/format.yml`. The label requests a
 formatting-only commit. It does not approve the pull request.
 
 Before formatting, the repair job requires that the PR is open, targets the
@@ -71,7 +71,7 @@ attempted.
 
 ## Configuration and permissions
 
-`.github/format-repair.yml` pins both formatter versions, the approval label,
+`.github/format.yml` pins both formatter versions, the approval label,
 authorized maintainer logins, supported extensions, and allowed paths. The
 versions must match the workflow installation pins. Python formatting uses
 Ruff's formatter only. Ruff lint autofixes are never run.
@@ -87,7 +87,7 @@ for reporting or repair.
 
 ## Tests
 
-Run `python3 -m unittest discover -s format-repair/tests`. The offline tests
+Run `python3 -m unittest discover -s format/tests`. The offline tests
 cover path allowlisting, actor authorization, fork and stale-head guards,
 both formatter paths, incomplete coverage, commit path scope, workflow
 permission policy, changed-line mapping and suggestion generation. A live

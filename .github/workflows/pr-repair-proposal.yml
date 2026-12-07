@@ -53,7 +53,7 @@ jobs:
           REPAIR_MAINTAINERS: ${{ vars.REPAIR_MAINTAINERS }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/proposal_gate.py > gate.env
+          python3 rebase/engine/proposal_gate.py > gate.env
           cat gate.env >> "$GITHUB_OUTPUT"
 
   proposal:
@@ -90,12 +90,12 @@ jobs:
           git diff --name-only --no-renames -z "$EXPECTED_BASE...$EXPECTED_HEAD" > pr-files.txt
           test -s pr.diff
           test -s pr-files.txt
-          python3 rebase-agent/engine/write_feedback.py feedback.txt
+          python3 rebase/engine/write_feedback.py feedback.txt
       - name: Prepare inert source snapshot
         run: |
           set -euo pipefail
           mkdir source
-          python3 rebase-agent/engine/extract_safe_archive.py source.tar source
+          python3 rebase/engine/extract_safe_archive.py source.tar source
           git -C source init -q
           git -C source config user.name "repair-agent"
           git -C source config user.email "repair-agent@users.noreply.github.com"
@@ -110,10 +110,10 @@ jobs:
           EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/tree_inspector.py \
+          python3 rebase/engine/tree_inspector.py \
             --repository "$REPOSITORY" --pull-request "$PR_NUMBER" \
             --output tree-inspection.json
-          python3 rebase-agent/engine/verify_tree_inspection.py \
+          python3 rebase/engine/verify_tree_inspection.py \
             tree-inspection.json "$EXPECTED_HEAD" "$EXPECTED_BASE"
       - name: Generate bounded repair proposal
         env:
@@ -121,14 +121,14 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/repair_agent.py \
+          python3 rebase/engine/repair_agent.py \
             --source source --diff pr.diff --files pr-files.txt \
             --feedback feedback.txt --report agent-report.json
           git -C source diff --cached --binary --full-index > proposed.patch
           git -C source diff --cached --name-only -z > proposed-files.txt
           test -s proposed.patch
           test -s proposed-files.txt
-          python3 rebase-agent/engine/verify_agent_report.py agent-report.json
+          python3 rebase/engine/verify_agent_report.py agent-report.json
       - name: Prepare isolated proposed tree for independent review
         run: |
           set -euo pipefail
@@ -141,11 +141,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir final-source
-          python3 rebase-agent/engine/extract_safe_archive.py proposed-source.tar final-source
-          python3 rebase-agent/engine/repair_agent.py \
+          python3 rebase/engine/extract_safe_archive.py proposed-source.tar final-source
+          python3 rebase/engine/repair_agent.py \
             --source final-source --diff proposed.patch \
             --files proposed-files.txt --report final-review.json --review-only
-          python3 rebase-agent/engine/verify_agent_report.py final-review.json --final
+          python3 rebase/engine/verify_agent_report.py final-review.json --final
       - name: Recheck PR refs before publishing proposal artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}

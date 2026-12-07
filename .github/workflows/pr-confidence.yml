@@ -21,7 +21,7 @@ on:
         type: number
 
 concurrency:
-  group: pr-confidence-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+  group: confidence-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
   cancel-in-progress: true
 
 permissions:
@@ -84,13 +84,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.number }}
           HEAD_SHA: ${{ steps.target.outputs.head }}
-          EVIDENCE_FILE: ${{ runner.temp }}/pr-confidence-evidence.json
+          EVIDENCE_FILE: ${{ runner.temp }}/confidence-evidence.json
         run: |
-          python pr-confidence/engine/confidence.py \
+          python confidence/engine/confidence.py \
             --repo "$GITHUB_REPOSITORY" \
             --pr "$PR_NUMBER" \
             --head-sha "$HEAD_SHA" \
-            --config .github/pr-confidence.yml \
+            --config .github/confidence.yml \
             --summary "$GITHUB_STEP_SUMMARY" \
             --evidence-out "$EVIDENCE_FILE" \
             --wait \
@@ -101,6 +101,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pr-confidence-evidence
-          path: ${{ runner.temp }}/pr-confidence-evidence.json
+          name: confidence-evidence
+          path: ${{ runner.temp }}/confidence-evidence.json
           if-no-files-found: warn

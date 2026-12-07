@@ -33,6 +33,6 @@ If Codex does not respond to the workflow comment, use a human-authored `@codex 
 ## Boundaries
 
 - This label requests a review only. It is not a review approval or merge authorization.
-- It is separate from `format-fix:approved` and `squash-merge:approved`.
+- It is separate from `format-fix:approved` and `squash:approved`.
 - Fork PRs and bot/unauthorized label actors are rejected.
 - The label is consumed only after the request comment exists.

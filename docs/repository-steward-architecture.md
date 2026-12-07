@@ -18,15 +18,15 @@ source of truth for their own behavior:
 
 | Capability | Existing implementation | Current responsibility |
 | --- | --- | --- |
-| Issue labels | `label-review/`, `.github/workflows/label-review.yml` | Propose issue labels; apply only through the configured approval gate |
-| Issue landing | `issue-landing/`, `.github/workflows/issue-landing.yml` | Report linked-PR evidence; issue closure is a separate approved operation |
-| PR evidence | `pr-confidence/`, `.github/workflows/pr-confidence.yml` | Read-only evidence score and blocker report |
-| PR scope | `pr-scope-guard/`, `.github/workflows/pr-scope-guard.yml` | Read-only, advisory title-to-file scope report |
-| Formatting | `format-repair/`, `.github/workflows/format-repair.yml` | Report formatting findings; repair requires maintainer authorization |
-| PR review | `cuda-review/`, `.github/workflows/cuda-review.yml` | Maintainer-triggered model-assisted review |
-| PR title | `pr-title/`, `.github/workflows/pr-title-assistant.yml` | Title suggestions and validation |
-| Rebase and repair | `rebase-agent/`, related workflows | Bounded PR branch operations with explicit authorization and SHA checks |
-| Squash merge | `squash-merge/`, `.github/workflows/squash-merge.yml` | Maintainer-authorized squash-only merge gate |
+| Issue labels | `labels/`, `.github/workflows/labels.yml` | Propose issue labels; apply only through the configured approval gate |
+| Issue landing | `landing/`, `.github/workflows/landing.yml` | Report linked-PR evidence; issue closure is a separate approved operation |
+| PR evidence | `confidence/`, `.github/workflows/confidence.yml` | Read-only evidence score and blocker report |
+| PR scope | `scopeguard/`, `.github/workflows/scopeguard.yml` | Read-only, advisory title-to-file scope report |
+| Formatting | `format/`, `.github/workflows/format.yml` | Report formatting findings; repair requires maintainer authorization |
+| PR review | `review/`, `.github/workflows/review.yml` | Maintainer-triggered model-assisted review |
+| PR title | `prtitle/`, `.github/workflows/prtitle-assistant.yml` | Title suggestions and validation |
+| Rebase and repair | `rebase/`, related workflows | Bounded PR branch operations with explicit authorization and SHA checks |
+| Squash merge | `squash/`, `.github/workflows/squash.yml` | Maintainer-authorized squash-only merge gate |
 | CI and GPU evidence | `.github/workflows/ci.yml`, other validation workflows | Build, test, security, and hardware-specific evidence |
 
 Repository Steward is the read-only coordination application for these

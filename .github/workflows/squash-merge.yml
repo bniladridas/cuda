@@ -5,7 +5,7 @@ on:
     types: [labeled]
 
 concurrency:
-  group: squash-merge-${{ github.event.pull_request.number || github.run_id }}
+  group: squash-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -13,10 +13,10 @@ permissions:
 
 jobs:
   squash:
-    name: squash-merge
+    name: squash
     if: >-
       github.event.action == 'labeled' &&
-      github.event.label.name == 'squash-merge:approved'
+      github.event.label.name == 'squash:approved'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -46,10 +46,10 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          python3 squash-merge/engine/merge_gate.py \
+          python3 squash/engine/merge_gate.py \
             --repo "$REPOSITORY" \
             --pr "$PR_NUMBER" \
             --actor "$APPROVER" \
             --event-head "$EVENT_HEAD_SHA" \
             --target-branch "$DEFAULT_BRANCH" \
-            --config .github/squash-merge.json
+            --config .github/squash.json

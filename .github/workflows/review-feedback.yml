@@ -50,7 +50,7 @@ jobs:
           git -C pr archive --format=tar HEAD > source.tar
           git -C pr diff --binary --full-index "$BASE_SHA...$HEAD_SHA" > pr.diff
           git -C pr diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > pr-files.txt
-          python3 trusted/rebase-agent/engine/extract_review_feedback.py review-feedback.json
+          python3 trusted/rebase/engine/extract_review_feedback.py review-feedback.json
       - uses: actions/upload-artifact@v7
         with:
           name: review-feedback-snapshot
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir source
-          python3 rebase-agent/engine/extract_safe_archive.py input/source.tar source
+          python3 rebase/engine/extract_safe_archive.py input/source.tar source
           git -C source init -q
           git -C source config user.name "repair-agent"
           git -C source config user.email "repair-agent@users.noreply.github.com"
@@ -97,10 +97,10 @@ jobs:
           EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/tree_inspector.py \
+          python3 rebase/engine/tree_inspector.py \
             --repository "$REPOSITORY" --pull-request "$PR_NUMBER" \
             --output tree-inspection.json
-          python3 rebase-agent/engine/verify_tree_inspection.py \
+          python3 rebase/engine/verify_tree_inspection.py \
             tree-inspection.json "$EXPECTED_HEAD" "$EXPECTED_BASE"
       - name: Review feedback and propose a bounded patch
         env:
@@ -108,12 +108,12 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          python3 rebase-agent/engine/repair_agent.py \
+          python3 rebase/engine/repair_agent.py \
             --source source --diff input/pr.diff --files input/pr-files.txt \
             --feedback input/review-feedback.json --report agent-report.json
           git -C source diff --cached --binary --full-index > proposed.patch
           test -s proposed.patch
-          python3 rebase-agent/engine/verify_agent_report.py agent-report.json
+          python3 rebase/engine/verify_agent_report.py agent-report.json
       - uses: actions/upload-artifact@v7
         with:
           name: review-feedback-proposal

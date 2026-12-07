@@ -9,13 +9,13 @@ recommend existing repository labels and one open milestone, or abstain.
 
 1. Add the repository secret OPENROUTER_API_KEY.
 2. Add repository variable PR_LABEL_REVIEW_ENABLED=true to enable proposals.
-3. Add a protected GitHub Environment named pr-label-review and configure
+3. Add a protected GitHub Environment named pr-labels and configure
    required reviewers.
 4. Only when ready to allow approved writes, set
    PR_LABEL_REVIEW_APPLY=true. The apply job pauses at the protected
    Environment before it receives issues: write.
 
-The provider and model are explicit in label-review/engine/pr_review.py.
+The provider and model are explicit in labels/engine/pr_review.py.
 There is no alternate provider or paid-model fallback. If the secret is
 missing or the provider fails, the proposal job fails closed. OpenRouter HTTP
 failures are reported by status code in the workflow log. Connection failures
@@ -48,13 +48,13 @@ transport failures.
 The proposal job is gated by PR_LABEL_REVIEW_ENABLED=true. When it is unset
 or false, the proposal, comment and apply jobs are all skipped, including for
 manual dispatch. PR_LABEL_REVIEW_APPLY=true controls only the final protected
-write job. Existing issue review continues through label-review.yml unchanged.
+write job. Existing issue review continues through labels.yml unchanged.
 
 ## Local tests
 
 Run the existing engine tests and the PR-specific tests with:
 
-    python3 -m unittest discover -s label-review/tests
+    python3 -m unittest discover -s labels/tests
 
 No CUDA toolkit or GPU is required. These tests do not claim GPU runtime
 validation.

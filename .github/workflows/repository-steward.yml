@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: repository-steward-report
+  group: steward-report
   cancel-in-progress: true
 
 jobs:
@@ -38,14 +38,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          PYTHONPATH=repository-steward python3 -m engine.github_snapshot \
+          PYTHONPATH=steward python3 -m engine.github_snapshot \
             --repository "$GITHUB_REPOSITORY" \
             --root "$GITHUB_WORKSPACE" \
             --output "$RUNNER_TEMP/steward-snapshot.json"
 
       - name: Generate Steward report
         env:
-          PYTHONPATH: repository-steward
+          PYTHONPATH: steward
         run: |
           python3 -m engine.steward \
             "$RUNNER_TEMP/steward-snapshot.json" \
@@ -54,7 +54,7 @@ jobs:
       - name: Publish report artifact
         uses: actions/upload-artifact@v7
         with:
-          name: repository-steward-report
+          name: steward-report
           path: |
             ${{ runner.temp }}/steward-snapshot.json
             ${{ runner.temp }}/steward-report.json

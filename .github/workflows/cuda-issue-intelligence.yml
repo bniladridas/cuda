@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cuda-issue-intelligence-${{ github.event.issue.number }}
+  group: issueintel-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +39,7 @@ jobs:
           OPENROUTER_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
         run: |
           set -euo pipefail
-          python3 cuda-issue-intelligence/engine/analyze.py \
+          python3 issueintel/engine/analyze.py \
             --root "$GITHUB_WORKSPACE" \
             --report "$RUNNER_TEMP/issue-assessment.json"
 
@@ -121,7 +121,7 @@ jobs:
           ).hexdigest()
           if digest != report.get("issue_digest"):
               raise SystemExit("issue changed after analysis; refusing to publish stale assessment")
-          marker = "<!-- cuda-issue-intelligence:" + digest + " -->"
+          marker = "<!-- issueintel:" + digest + " -->"
           comments = subprocess.check_output(
               [
                   "gh", "api", "--paginate",

@@ -1,4 +1,4 @@
-# Rubric v1 inputs for pr-confidence/engine/confidence.py.
+# Rubric v1 inputs for confidence/engine/confidence.py.
 # A check name must match the check run name reported for the pull request head.
 version: 1
 
@@ -38,10 +38,10 @@ test_patterns:
 
 security_sensitive_paths:
   - ".github/workflows/**"
-  - ".github/pr-confidence.yml"
+  - ".github/confidence.yml"
   - "runners/**"
-  - "label-review/engine/**"
-  - "pr-confidence/engine/**"
+  - "labels/engine/**"
+  - "confidence/engine/**"
   - "src/**"
   - "include/**"
   - "cmake/**"

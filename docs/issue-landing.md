@@ -62,7 +62,7 @@ The approval is bound to the exact report revision:
 
 The digest input is mandatory for closure and acts as the explicit human
 approval for one issue and one report revision. The close job also targets the
-`issue-landing-close` GitHub Environment. Configure at least one required
+`landing-close` GitHub Environment. Configure at least one required
 reviewer there to add a second, independent approval before the job can run.
 Without environment protection, the exact-digest dispatch remains the required
 approval; the workflow does not claim that the Environment is protected unless
@@ -73,12 +73,12 @@ report. The issue is never closed by the merged-PR event.
 
 ## Manual use
 
-From the default branch, open Actions > `issue-landing` > Run workflow and enter an open issue number. Leave the digest input empty to report only. To authorize closure, run it again with the exact digest from the posted report. If the Environment has required reviewers, approve or reject the waiting `issue-landing-close` job.
+From the default branch, open Actions > `landing` > Run workflow and enter an open issue number. Leave the digest input empty to report only. To authorize closure, run it again with the exact digest from the posted report. If the Environment has required reviewers, approve or reject the waiting `landing-close` job.
 
 The engine can also be tested offline:
 
 ```bash
-python3 -m unittest discover -s issue-landing/tests
+python3 -m unittest discover -s landing/tests
 ```
 
 ## Limits

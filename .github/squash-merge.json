@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "approval_label": "squash-merge:approved",
+  "approval_label": "squash:approved",
   "maintainers": [
     "bniladridas"
   ],

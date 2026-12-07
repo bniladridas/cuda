@@ -51,4 +51,4 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_MODEL: ${{ vars.CUDA_REVIEW_MODEL }}
-        run: python3 pr-create/engine/refresh_pr.py
+        run: python3 prcreate/engine/refresh_pr.py

@@ -2,13 +2,13 @@ name: Label Review
 
 # Reusable workflow. A caller passes an issue number, a mode and its
 # configuration path; this workflow reads the issue, posts a proposal, and
-# applies labels only after a reviewer approves the run on the `label-review`
+# applies labels only after a reviewer approves the run on the `labels`
 # environment.
 #
 # The calling repository provides:
-#   - a configuration file, by default .github/label-review.yml
+#   - a configuration file, by default .github/labels.yml
 #   - the OPENROUTER_API_KEY secret, optional when no model labels are configured
-#   - an environment named label-review with a required reviewer
+#   - an environment named labels with a required reviewer
 #   - LABEL_AGENT_ENABLED=true to post proposals
 #   - LABEL_AGENT_APPLY=true to also apply them after approval
 #
@@ -28,9 +28,9 @@ on:
         default: propose
         type: string
       config-path:
-        description: Path to the label-review configuration in the caller
+        description: Path to the labels configuration in the caller
         required: false
-        default: .github/label-review.yml
+        default: .github/labels.yml
         type: string
     secrets:
       OPENROUTER_API_KEY:
@@ -60,7 +60,7 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .label-review
+          path: .labels
 
       - uses: actions/setup-python@v7
         with:
@@ -78,7 +78,7 @@ jobs:
           CONFIG_PATH: ${{ inputs.config-path }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          python3 .label-review/label-review/engine/review.py "$MODE" \
+          python3 .labels/labels/engine/review.py "$MODE" \
             --issue "$ISSUE_NUMBER" \
             --config "$CONFIG_PATH" \
             --comment-out proposal.md \
@@ -117,7 +117,7 @@ jobs:
     # A second switch on purpose. Enabling proposals must not enable writes.
     if: vars.LABEL_AGENT_APPLY == 'true'
     runs-on: ubuntu-latest
-    environment: label-review
+    environment: labels
     permissions:
       contents: read
       issues: write
@@ -130,7 +130,7 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .label-review
+          path: .labels
 
       - uses: actions/setup-python@v7
         with:
@@ -152,7 +152,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           CONFIG_PATH: ${{ inputs.config-path }}
         run: |
-          python3 .label-review/label-review/engine/review.py verify \
+          python3 .labels/labels/engine/review.py verify \
             --issue "$ISSUE_NUMBER" \
             --mode "$MODE" \
             --artifact proposal.json \

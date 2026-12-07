@@ -32,7 +32,7 @@ resolution. There is no merge-commit fallback.
 The caller must create a dedicated isolated worktree and a request JSON file
 from trusted GitHub API metadata plus explicit maintainer approval.
 
-    python3 rebase-agent/engine/rebase.py \
+    python3 rebase/engine/rebase.py \
       --repo /path/to/dedicated-worktree \
       --request /path/to/trusted-request.json
 
@@ -57,7 +57,7 @@ PR head and base SHAs returned by GitHub immediately before the operation.
 
 The merge helper is a separate operation, not a rebase fallback:
 
-    python3 rebase-agent/engine/merge_agent.py \
+    python3 rebase/engine/merge_agent.py \
       --repo /path/to/dedicated-worktree \
       --request /path/to/trusted-merge-request.json
 
@@ -87,7 +87,7 @@ against the tree-derived head changes. Patchless files are explicitly listed.
 
 Run it with a read-only token:
 
-    GITHUB_TOKEN=... python3 rebase-agent/engine/tree_inspector.py \
+    GITHUB_TOKEN=... python3 rebase/engine/tree_inspector.py \
       --repository owner/repo --pull-request 123 \
       --output conflict-inspection.json
 
@@ -210,7 +210,7 @@ attempt to resolve textual conflicts during a rebase.
 
 The workflow:
 
-1. Accepts only a maintainer in the trusted `.github/squash-merge.json`
+1. Accepts only a maintainer in the trusted `.github/squash.json`
    allowlist and an open, non-draft, same-repository PR targeting `main`.
 2. Rejects protected PR branches and pins the exact PR head and live base
    commit before doing any work.
@@ -232,7 +232,7 @@ Configure the existing `OPENROUTER_API_KEY` secret and
 `PR_REBASE_TOKEN` secret. The latter needs contents write access. Configure
 the `pr-repair-write` environment with required reviewers and prevent
 self-review where available. The actor who applies `conflict:resolve` must
-be listed in `.github/squash-merge.json`.
+be listed in `.github/squash.json`.
 
 This is a guarded conflict-resolution proposal, not proof of semantic
 correctness. Review the uploaded patch and report before approving the

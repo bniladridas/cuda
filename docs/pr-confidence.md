@@ -14,7 +14,7 @@ reads.
 
 - Stable check name: `pr-evidence`. The numeric score is in the summary, not
   in the name.
-- Job: `.github/workflows/pr-confidence.yml`.
+- Job: `.github/workflows/confidence.yml`.
 - Recompute triggers: `pull_request_target` opened, synchronize, reopened,
   ready_for_review, converted_to_draft and edited; manual `workflow_dispatch`
   with a pull request number. Review submissions and thread resolution do not
@@ -118,7 +118,7 @@ the checks it summarizes required in their own right.
 
 ## Configuration
 
-`.github/pr-confidence.yml` holds the versioned rubric inputs:
+`.github/confidence.yml` holds the versioned rubric inputs:
 
 - `version`: currently `1`.
 - `critical_checks`: non-empty exact check names required for automated
@@ -151,18 +151,18 @@ only Python 3.12 and PyYAML.
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install pyyaml==6.0.2
-python -m unittest discover -s pr-confidence/tests
+python -m unittest discover -s confidence/tests
 ```
 
 To score a pull request locally, `gh` must be authenticated with read access to
 the repository:
 
 ```bash
-python pr-confidence/engine/confidence.py \
+python confidence/engine/confidence.py \
   --repo OWNER/NAME \
   --pr 123 \
   --head-sha <head-sha> \
-  --config .github/pr-confidence.yml
+  --config .github/confidence.yml
 ```
 
 Add `--wait` to poll the configured checks, `--summary <file>` to append the
@@ -172,9 +172,9 @@ description; saved evidence from earlier versions remains readable. A saved
 evidence file can be rescored without network access:
 
 ```bash
-python pr-confidence/engine/confidence.py \
+python confidence/engine/confidence.py \
   --evidence evidence.json \
-  --config .github/pr-confidence.yml
+  --config .github/confidence.yml
 ```
 
 ## Requiring the check

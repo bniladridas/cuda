@@ -6,7 +6,7 @@ so that a label is a reviewed decision rather than a guess, and so that the
 mapping stays visible in the repository instead of living in someone's head.
 
 The engine and the reusable workflow are documented in
-[`label-review/README.md`](https://github.com/bniladridas/cuda/blob/main/label-review/README.md).
+[`labels/README.md`](https://github.com/bniladridas/cuda/blob/main/labels/README.md).
 This page covers the deployment in this repository.
 
 ## What runs
@@ -19,7 +19,7 @@ This page covers the deployment in this repository.
 Existing issues are not processed automatically. A correction is only produced
 when someone dispatches it, and a pull request number entered there is rejected
 before the issue is read. Pull requests use a separate diff-aware reviewer,
-documented in [PR metadata review](pr-label-review.md).
+documented in [PR metadata review](pr-labels.md).
 
 The workflow is inert until the setup below is complete. The pull request that
 adds it does not create the environment, the secret or the variables; those are
@@ -42,7 +42,7 @@ label that does not exist fails validation before any proposal is produced.
 
 Create these in order. The order is what keeps the gate real.
 
-1. **Environment** named `label-review` with yourself as a required reviewer
+1. **Environment** named `labels` with yourself as a required reviewer
    (Settings > Environments > New environment). This is the approval gate.
    Without it, the apply job runs as soon as the proposal is posted.
 2. **Secret** `OPENROUTER_API_KEY`, an OpenRouter key for the free router:
@@ -75,7 +75,7 @@ reach the write step.
 
 ## Correction run
 
-1. Actions > `issue-label-review` > Run workflow, entering the issue number.
+1. Actions > `issue-labels` > Run workflow, entering the issue number.
 2. Read the proposal comment: current labels, proposed labels, each change with
    a reason, and a short hash of the current label set.
 3. Approve or reject the waiting run. After approval the labels are read again,
@@ -145,10 +145,10 @@ label application, rejection, or concurrent-label revalidation. The temporary
 issue #48 was closed after the proposal test.
 
 The remaining gated test requires an owner to enable
-`LABEL_AGENT_APPLY=true` after confirming the `label-review` Environment
+`LABEL_AGENT_APPLY=true` after confirming the `labels` Environment
 has a required reviewer. Then:
 
-1. Confirm the `label-review` Environment has a required reviewer, then
+1. Confirm the `labels` Environment has a required reviewer, then
    set `LABEL_AGENT_APPLY=true`.
 2. Open a dedicated test issue that names `src/vecadd.cu` and says the file
    must be compiled and run on an NVIDIA GPU. The `issues: opened` event
@@ -173,5 +173,5 @@ The engine has offline tests, which also run in the CPU CI job:
 
 ```bash
 python3 -m pip install pyyaml==6.0.2 jsonschema==4.23.0
-python3 -m unittest discover -s label-review/tests
+python3 -m unittest discover -s labels/tests
 ```

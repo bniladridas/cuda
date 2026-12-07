@@ -12,7 +12,7 @@ ready_for_review, plus a manual dispatch with a pull request number. Each run:
 1. validates the pull request number;
 2. checks out the default branch with `persist-credentials: false`;
 3. installs PyYAML and jsonschema;
-4. runs `pr-scope-guard/engine/scope_guard.py`;
+4. runs `scopeguard/engine/scope_guard.py`;
 5. appends a report to the job summary and uploads the JSON artifact.
 
 ## Permissions
@@ -39,7 +39,7 @@ or configuration fails.
 
 ## Path map
 
-`.github/pr-scope-guard.yml` maps every scope in `.github/pr-scopes.json` to
+`.github/scopeguard.yml` maps every scope in `.github/pr-scopes.json` to
 repository-relative globs. Overlaps are intentional. A tool workflow matches
 both `ci` and its tool scope; a tool guide matches both `docs` and its tool
 scope. `ignore` excludes files such as `LICENSE`.
@@ -50,7 +50,7 @@ fails configuration validation, so drift is caught before the report runs.
 ## Running by hand
 
 Use Actions, **PR Scope**, Run workflow, and enter a pull request number.
-The report appears in the run summary and as the `pr-scope-guard-evidence`
+The report appears in the run summary and as the `scopeguard-evidence`
 artifact.
 
 ## Limitations
@@ -71,14 +71,14 @@ artifact.
 
 ## Tests
 
-`pr-scope-guard/tests/test_scope_guard.py` covers parsing, glob matching,
+`scopeguard/tests/test_scope_guard.py` covers parsing, glob matching,
 configuration, findings, coverage, escaping, artifacts and fixtures.
-`pr-scope-guard/tests/test_workflow_policy.py` checks the read-only trigger,
+`scopeguard/tests/test_workflow_policy.py` checks the read-only trigger,
 permissions, base checkout, absence of secrets and the validated engine call.
 
-CI runs both with `python3 -m unittest discover -s pr-scope-guard/tests`.
+CI runs both with `python3 -m unittest discover -s scopeguard/tests`.
 
 ## Turning it off
 
 Disable **PR Scope** in the Actions UI or remove
-`.github/workflows/pr-scope-guard.yml`. Nothing else depends on it.
+`.github/workflows/scopeguard.yml`. Nothing else depends on it.

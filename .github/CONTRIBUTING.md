@@ -46,7 +46,7 @@ Examples include `[kernels] Add tiled matrix multiplication`,
 `[benchmarks] Improve benchmark reliability`, `[tests] Cover empty reductions`,
 `[build] Simplify CUDA architecture configuration`, `[docs] Clarify GPU
 validation requirements`, and `[ci] Run CPU validation on pull requests`.
-Use `[pr-confidence]`, `[label-review]` or `[pr-scope-guard]` for changes
+Use `[confidence]`, `[labels]` or `[scopeguard]` for changes
 specific to those systems, and `[automation]` for repository automation that
 does not fit a more specific scope.
 
@@ -78,7 +78,7 @@ python3 -m pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 coverage erase
-for suite in pr-confidence label-review pr-scope-guard pr-title pr-create format-repair cuda-review; do
+for suite in confidence labels scopeguard prtitle prcreate format review; do
   if [ -d "$suite/tests" ]; then
     coverage run --append -m unittest discover -s "$suite/tests"
   fi
@@ -86,7 +86,7 @@ done
 coverage report --show-missing --omit="*/tests/*,*/test_*.py"
 ```
 
-The C++ quality workflow policy test lives in `pr-confidence/tests` and runs with
+The C++ quality workflow policy test lives in `confidence/tests` and runs with
 the other Python suites.
 
 ## Performance claims

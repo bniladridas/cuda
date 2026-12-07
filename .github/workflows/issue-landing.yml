@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: issue-landing-${{ github.event.pull_request.number || inputs['issue-number'] || github.run_id }}
+  group: landing-${{ github.event.pull_request.number || inputs['issue-number'] || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -56,10 +56,10 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            python3 issue-landing/engine/landing.py report \
+            python3 landing/engine/landing.py report \
               --repo "$GITHUB_REPOSITORY" --issue-number "$ISSUE_NUMBER" --output-dir reports
           else
-            python3 issue-landing/engine/landing.py report \
+            python3 landing/engine/landing.py report \
               --repo "$GITHUB_REPOSITORY" --pull-request-number "$PR_NUMBER" --output-dir reports
           fi
 
@@ -90,7 +90,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: issue-landing-report
+          name: landing-report
           path: reports/
           if-no-files-found: error
           retention-days: 30
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: issue-landing-report
+          name: landing-report
           path: reports
 
       - name: Post auditable reports
@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
-      name: issue-landing-close
+      name: landing-close
     permissions:
       contents: read
       issues: write
@@ -171,7 +171,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: issue-landing-report
+          name: landing-report
           path: reports
 
       - name: Revalidate the approved report and close the exact issue
@@ -180,7 +180,7 @@ jobs:
           ISSUE_NUMBER: ${{ inputs['issue-number'] }}
           APPROVED_DIGEST: ${{ inputs['approved-report-digest'] }}
         run: |
-          python3 issue-landing/engine/landing.py close \
+          python3 landing/engine/landing.py close \
             --repo "$GITHUB_REPOSITORY" \
             --issue-number "$ISSUE_NUMBER" \
             --report "reports/issue-$ISSUE_NUMBER.json" \

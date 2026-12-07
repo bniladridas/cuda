@@ -5,7 +5,7 @@ on:
     types: [created]
 
 concurrency:
-  group: cuda-review-${{ github.event.issue.number || github.run_id }}
+  group: review-${{ github.event.issue.number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
         with:
           script: |
             const fs = require("fs");
-            const policy = JSON.parse(fs.readFileSync(".github/cuda-review.json", "utf8"));
+            const policy = JSON.parse(fs.readFileSync(".github/review.json", "utf8"));
             const body = context.payload.comment?.body || "";
             const actor = context.actor;
             const number = context.issue.number;
@@ -71,7 +71,7 @@ jobs:
               return;
             }
 
-            const marker = `<!-- cuda-review:${pr.head.sha} -->`;
+            const marker = `<!-- review:${pr.head.sha} -->`;
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner: context.repo.owner, repo: context.repo.repo,
               pull_number: number, per_page: 100
@@ -113,10 +113,10 @@ jobs:
           BASE_REF: ${{ needs.authorize.outputs.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "refs/heads/$BASE_REF:refs/remotes/origin/cuda-review-base"
-          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head:refs/remotes/origin/cuda-review-head"
-          test "$(git rev-parse refs/remotes/origin/cuda-review-base)" = "$BASE_SHA"
-          test "$(git rev-parse refs/remotes/origin/cuda-review-head)" = "$HEAD_SHA"
+          git fetch --no-tags origin "refs/heads/$BASE_REF:refs/remotes/origin/review-base"
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head:refs/remotes/origin/review-head"
+          test "$(git rev-parse refs/remotes/origin/review-base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/remotes/origin/review-head)" = "$HEAD_SHA"
           git archive --format=tar "$HEAD_SHA" > source.tar
           git diff --binary "$BASE_SHA...$HEAD_SHA" > pr.diff
           git diff --name-only -z "$BASE_SHA...$HEAD_SHA" > pr-files.txt
@@ -125,7 +125,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: cuda-review-snapshot
+          name: review-snapshot
           path: |
             source.tar
             pr.diff
@@ -148,14 +148,14 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: cuda-review-snapshot
+          name: review-snapshot
           path: input
 
       - name: Prepare inert source snapshot
         run: |
           set -euo pipefail
           mkdir source
-          python3 rebase-agent/engine/extract_safe_archive.py input/source.tar source
+          python3 rebase/engine/extract_safe_archive.py input/source.tar source
           git -C source init -q
 
       - uses: actions/setup-python@v7
@@ -171,7 +171,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          python3 cuda-review/engine/review.py \
+          python3 review/engine/review.py \
             --source source \
             --diff input/pr.diff \
             --files input/pr-files.txt \
@@ -179,7 +179,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: cuda-review-result
+          name: review-result
           path: |
             review.json
             input/pr.diff
@@ -202,7 +202,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: cuda-review-result
+          name: review-result
           path: result
 
       - uses: actions/setup-python@v7
@@ -225,7 +225,7 @@ jobs:
         env:
           EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
         run: |
-          python3 cuda-review/engine/publish.py \
+          python3 review/engine/publish.py \
             --report result/review.json \
             --diff result/pr.diff \
             --commit "$EXPECTED_HEAD" \

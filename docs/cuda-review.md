@@ -24,7 +24,7 @@ Title suggestions use the configured OpenRouter model and require `OPENROUTER_AP
 
 ## Configuration
 
-- Add authorized GitHub usernames to `.github/cuda-review.json`.
+- Add authorized GitHub usernames to `.github/review.json`.
 - Set the `OPENROUTER_API_KEY` repository secret.
 - The default model is `openrouter/free`. Set the `CUDA_REVIEW_MODEL`
   repository Actions variable to select another OpenRouter model that reports

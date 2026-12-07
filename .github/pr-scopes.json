@@ -21,7 +21,7 @@
       "description": "Documentation and contributor guidance."
     },
     {
-      "name": "format-repair",
+      "name": "format",
       "description": "Approval-gated clang-format reporting and repair automation."
     },
     {
@@ -29,15 +29,15 @@
       "description": "CUDA kernel implementations and launch behavior."
     },
     {
-      "name": "label-review",
+      "name": "labels",
       "description": "Issue and diff-aware pull request label and milestone review engines and workflows."
     },
     {
-      "name": "pr-confidence",
+      "name": "confidence",
       "description": "The PR Confidence engine, rubric, and reporting workflow."
     },
     {
-      "name": "pr-scope-guard",
+      "name": "scopeguard",
       "description": "The PR Scope Guard engine, its scope path map, and its reporting workflow."
     },
     {
@@ -49,23 +49,23 @@
       "description": "The label-triggered Codex pull-request review request workflow."
     },
     {
-      "name": "squash-merge",
-      "description": "The maintainer-approved squash-merge policy engine and workflow."
+      "name": "squash",
+      "description": "The maintainer-approved squash policy engine and workflow."
     },
     {
-      "name": "issue-landing",
+      "name": "landing",
       "description": "Issue landing automation, its policy engine, and validation tests."
     },
     {
-      "name": "rebase-agent",
+      "name": "rebase",
       "description": "Pull request rebase automation, its engine, and validation tests."
     },
     {
-      "name": "pr-title",
+      "name": "prtitle",
       "description": "Model-assisted pull request title selection and validation."
     },
     {
-      "name": "cuda-review",
+      "name": "review",
       "description": "The maintainer-triggered, model-assisted CUDA pull-request review bot."
     },
     {

@@ -16,7 +16,7 @@ on:
         type: number
 
 concurrency:
-  group: "pr-title-assistant-${{ github.event.pull_request.number || inputs.pr }}"
+  group: "prtitle-assistant-${{ github.event.pull_request.number || inputs.pr }}"
   cancel-in-progress: true
 
 permissions:
@@ -47,4 +47,4 @@ jobs:
           PR_NUMBER: "${{ github.event.pull_request.number || inputs.pr }}"
           OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}"
           OPENROUTER_MODEL: "${{ vars.CUDA_REVIEW_MODEL }}"
-        run: python pr-title/engine/title_assistant.py
+        run: python prtitle/engine/title_assistant.py

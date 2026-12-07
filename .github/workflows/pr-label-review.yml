@@ -45,14 +45,14 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-        run: python3 label-review/engine/pr_review.py propose --pr "$PR_NUMBER"
+        run: python3 labels/engine/pr_review.py propose --pr "$PR_NUMBER"
       - name: Export proposal digest
         id: hash
         run: echo "proposal_hash=$(sha256sum pr-proposal.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Upload proposal artifact
         uses: actions/upload-artifact@v7
         with:
-          name: pr-label-review-proposal-${{ github.run_id }}
+          name: pr-labels-proposal-${{ github.run_id }}
           path: |
             pr-proposal.json
             pr-proposal.md
@@ -90,7 +90,7 @@ jobs:
       - name: Download original proposal artifact
         uses: actions/download-artifact@v8
         with:
-          name: pr-label-review-proposal-${{ github.run_id }}
+          name: pr-labels-proposal-${{ github.run_id }}
           path: .
       - name: Verify proposal integrity and current PR state
         env:
@@ -99,15 +99,15 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: |
-          if ! python3 label-review/engine/pr_review.py verify --pr "$PR_NUMBER"; then
+          if ! python3 labels/engine/pr_review.py verify --pr "$PR_NUMBER"; then
             echo "Proposal is stale or invalid; regenerating from the current PR state."
-            python3 label-review/engine/pr_review.py propose --pr "$PR_NUMBER"
+            python3 labels/engine/pr_review.py propose --pr "$PR_NUMBER"
           fi
-          python3 label-review/engine/pr_review.py verify --pr "$PR_NUMBER"
+          python3 labels/engine/pr_review.py verify --pr "$PR_NUMBER"
       - name: Upload reviewed proposal artifact
         uses: actions/upload-artifact@v7
         with:
-          name: pr-label-review-proposal-reviewed-${{ github.run_id }}
+          name: pr-labels-proposal-reviewed-${{ github.run_id }}
           path: |
             pr-proposal.json
             pr-proposal.md
@@ -123,7 +123,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: |
-          marker="<!-- cuda-pr-label-review-proposal -->"
+          marker="<!-- cuda-pr-labels-proposal -->"
           comment_body="$(cat pr-proposal.md)"
           if ! grep -Fq "$marker" <<<"$comment_body"; then
             comment_body="$(printf '%s\n\n%s' "$comment_body" "$marker")"
@@ -135,7 +135,7 @@ jobs:
               | select(
                   .user.login == "cuda-actions[bot]"
                   and (
-                    ((.body // "") | contains("<!-- cuda-pr-label-review-proposal -->"))
+                    ((.body // "") | contains("<!-- cuda-pr-labels-proposal -->"))
                     or ((.body // "") | startswith("## PR metadata proposal"))
                   )
                 )
@@ -156,7 +156,7 @@ jobs:
     needs: [propose, comment]
     if: needs.propose.result == 'success' && needs.comment.result == 'success' && vars.PR_LABEL_REVIEW_APPLY == 'true'
     runs-on: ubuntu-latest
-    environment: pr-label-review
+    environment: pr-labels
     permissions:
       contents: read
       pull-requests: read
@@ -182,7 +182,7 @@ jobs:
       - name: Download reviewed proposal artifact
         uses: actions/download-artifact@v8
         with:
-          name: pr-label-review-proposal-reviewed-${{ github.run_id }}
+          name: pr-labels-proposal-reviewed-${{ github.run_id }}
           path: .
       - name: Verify approved proposal integrity
         env:
@@ -193,13 +193,13 @@ jobs:
         run: |
           actual="$(sha256sum pr-proposal.json | cut -d ' ' -f1)"
           test "$actual" = "$EXPECTED_PROPOSAL_HASH"
-          python3 label-review/engine/pr_review.py verify --pr "$PR_NUMBER"
+          python3 labels/engine/pr_review.py verify --pr "$PR_NUMBER"
       - name: Re-fetch and verify PR diff and metadata, then apply
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-        run: python3 label-review/engine/pr_review.py apply --pr "$PR_NUMBER" --artifact pr-proposal.json
+        run: python3 labels/engine/pr_review.py apply --pr "$PR_NUMBER" --artifact pr-proposal.json
       - name: Update the original proposal comment
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -213,7 +213,7 @@ jobs:
           body = body.replace("Proposed label additions:", "Applied label additions:")
           body = body.replace("Proposed milestone:", "Applied milestone:")
           body = body.replace(
-              "No metadata has been changed. Applying requires approval in the protected pr-label-review Environment.",
+              "No metadata has been changed. Applying requires approval in the protected pr-labels Environment.",
               "Metadata update completed successfully.",
           )
           Path("pr-proposal.md").write_text(body, encoding="utf-8")

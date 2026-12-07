@@ -25,11 +25,11 @@ Invalid credentials, permission errors unrelated to quota, malformed responses, 
 
 Set the repository Actions variable `CUDA_REVIEW_PROVIDER` to `openrouter` or `gemini` to pin a provider. A pinned provider does not fail over to the other provider.
 
-Set `CUDA_REVIEW_MODEL` to override the first model for the selected or primary provider. The legacy `OPENROUTER_MODEL` variable remains supported for OpenRouter. Model lists and their order are maintained in `.github/cuda-review.json`.
+Set `CUDA_REVIEW_MODEL` to override the first model for the selected or primary provider. The legacy `OPENROUTER_MODEL` variable remains supported for OpenRouter. Model lists and their order are maintained in `.github/review.json`.
 
 ## Model configuration
 
-Each provider has an ordered `models` list in `.github/cuda-review.json`. Put preferred models first and known compatible alternatives after them. CUDA Review tries the next model after an HTTP 404 response. Quota and availability failures move to the other provider instead of cycling through every model.
+Each provider has an ordered `models` list in `.github/review.json`. Put preferred models first and known compatible alternatives after them. CUDA Review tries the next model after an HTTP 404 response. Quota and availability failures move to the other provider instead of cycling through every model.
 
 The initial defaults are `openrouter/free` and `gemini-3.8-flash`. Model availability, free-tier eligibility, and quotas depend on the provider account and can change. Confirm current availability before relying on a model.
 

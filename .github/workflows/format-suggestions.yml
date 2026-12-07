@@ -37,4 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python format-repair/engine/format_suggestions.py
+        run: python format/engine/format_suggestions.py

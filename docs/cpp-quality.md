@@ -26,7 +26,7 @@ date.
 `clang-format==22.1.8` and `clang-tidy==22.1.8` are published as Linux x86_64
 and macOS arm64 wheels. The wheel tags include `manylinux_2_27_x86_64` and
 `manylinux_2_28_x86_64`, and `macosx_11_0_arm64`. The workflow pins both
-versions, and `pr-confidence/tests/test_cpp_quality_workflow.py` asserts the
+versions, and `confidence/tests/test_cpp_quality_workflow.py` asserts the
 pins.
 
 To install the same tools locally in a virtual environment:

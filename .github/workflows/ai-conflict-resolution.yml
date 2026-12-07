@@ -37,7 +37,7 @@ jobs:
       - name: Preserve trusted resolver outside the PR worktree
         run: |
           set -euo pipefail
-          install -D -m 600 rebase-agent/engine/ai_conflict_resolver.py "$RUNNER_TEMP/ai_conflict_resolver.py"
+          install -D -m 600 rebase/engine/ai_conflict_resolver.py "$RUNNER_TEMP/ai_conflict_resolver.py"
           python3 -I -m py_compile "$RUNNER_TEMP/ai_conflict_resolver.py"
 
       - name: Verify maintainer authorization and exact PR state
@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -e --arg actor "$EVENT_ACTOR" \
-            '.maintainers | index($actor) != null' .github/squash-merge.json >/dev/null
+            '.maintainers | index($actor) != null' .github/squash.json >/dev/null
           gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > pr.json
           jq -e '
             .state == "open" and .merged == false and .draft == false and
