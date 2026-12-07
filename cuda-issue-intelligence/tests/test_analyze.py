@@ -65,7 +65,7 @@ class ModelOutputTests(unittest.TestCase):
             "confidence": 0.9,
             "summary": "Relevant change.",
             "suggested_action": "Implement the missing behavior.",
-            "reasoning": ["The implementation is in this repository."],
+            "reasoning": ["The implementation is in this repository.", "The tracked source is part of the project."],
             "missing_information": [],
             "evidence": [{"path": "a.py", "quote": "def alpha():"}],
         }, self.reader)
@@ -78,7 +78,7 @@ class ModelOutputTests(unittest.TestCase):
                 "confidence": 0.9,
                 "summary": "Relevant change.",
                 "suggested_action": "Investigate.",
-                "reasoning": ["Claim."],
+                "reasoning": ["Claim.", "Second supporting point."],
                 "missing_information": [],
                 "evidence": [{"path": "a.py", "quote": "def nonexistent():"}],
             }, self.reader)
