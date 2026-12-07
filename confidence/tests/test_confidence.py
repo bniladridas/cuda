@@ -269,7 +269,7 @@ class ConfigTests(unittest.TestCase):
             c.validate_config(data)
 
     def test_repository_config_is_valid(self):
-        config = c.load_config(REPO_ROOT / ".github" / "pr-confidence.yml")
+        config = c.load_config(REPO_ROOT / ".github" / "confidence.yml")
         self.assertEqual(config["critical_checks"], ["cpu", "python", "cuda-compile"])
 
 
@@ -1281,7 +1281,7 @@ class CollectorTests(unittest.TestCase):
 
 
 class WorkflowPolicyTests(unittest.TestCase):
-    WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "pr-confidence.yml"
+    WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "confidence.yml"
 
     def load_workflow(self):
         with self.WORKFLOW_PATH.open(encoding="utf-8") as handle:

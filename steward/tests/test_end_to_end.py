@@ -69,7 +69,7 @@ class StewardEndToEndTests(unittest.TestCase):
                     },
                 ]
             },
-            f"repos/example/cuda/actions/workflows/label-review.yml/runs?head_sha={head_sha}&per_page=10": {
+            f"repos/example/cuda/actions/workflows/labels.yml/runs?head_sha={head_sha}&per_page=10": {
                 "workflow_runs": [
                     {"status": "completed", "conclusion": "success", "head_sha": head_sha, "name": "Label Review"}
                 ]

@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = ROOT / ".github" / "workflows" / "pr-repair.yml"
+WORKFLOW = ROOT / ".github" / "workflows" / "repair.yml"
 MATCH = re.search(
     r"python3 - staged-files\.bin <<'PY'\n(.*?)\n          PY",
     WORKFLOW.read_text(encoding="utf-8"),

@@ -9,7 +9,7 @@ import yaml
 
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TESTS_DIR.parents[1]
-WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "pr-scope-guard.yml"
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "scopeguard.yml"
 
 
 class ScopeGuardWorkflowTests(unittest.TestCase):
