@@ -262,34 +262,32 @@ def _labels(items):
 
 
 def validation_run_metadata(repository: str, head_sha: str, *, runner=subprocess.run) -> dict:
-    """Collect runner identity for the CI run tied to the exact validation commit."""
+    """Return metadata keyed by the exact check-run ID from the latest workflow attempt."""
     if not head_sha:
         return {}
     response = run_gh(
-        f"repos/{repository}/actions/workflows/ci.yml/runs?head_sha={head_sha}&per_page=5",
+        f"repos/{repository}/actions/workflows/ci.yml/runs?head_sha={head_sha}&per_page=100",
         runner=runner,
     )
-    runs = [item for item in response.get("workflow_runs", []) if item.get("head_sha") == head_sha]
+    runs = [
+        item for item in response.get("workflow_runs", [])
+        if item.get("head_sha") == head_sha
+        and type(item.get("id")) is int and item.get("id") > 0
+        and type(item.get("run_attempt")) is int and item.get("run_attempt") > 0
+    ]
     if not runs:
         return {}
-
-    def run_order(item):
-        values = (item.get("run_number"), item.get("run_attempt"), item.get("id"))
-        return tuple(value if type(value) is int and value > 0 else 0 for value in values)
-
-    runs.sort(key=run_order, reverse=True)
+    runs.sort(key=lambda item: (item.get("run_number", 0), item.get("run_attempt", 0), item.get("id", 0)), reverse=True)
     run = runs[0]
-    run_id = run.get("id")
-    run_attempt = run.get("run_attempt")
-    if type(run_id) is not int or run_id <= 0 or type(run_attempt) is not int or run_attempt <= 0:
-        return {}
+    run_id = run["id"]
+    run_attempt = run["run_attempt"]
     jobs_response = run_gh(
-        f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100",
+        f"repos/{repository}/actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100",
         runner=runner,
     )
     base = {
         "workflow_run_id": run_id,
-        "workflow_run_attempt": run.get("run_attempt"),
+        "workflow_run_attempt": run_attempt,
         "workflow": run.get("name") or "ci",
         "event": run.get("event") or "unknown",
         "workflow_run_url": run.get("html_url") or "",
@@ -305,18 +303,29 @@ def validation_run_metadata(repository: str, head_sha: str, *, runner=subprocess
             kind = "host_tests"
         else:
             continue
-        result[kind] = {
-            **base,
-            "job_id": job.get("id"),
-            "job_name": job.get("name") or "",
-            "runner_name": job.get("runner_name"),
-            "runner_id": job.get("runner_id"),
-            "runner_group_name": job.get("runner_group_name"),
-            "runner_labels": list(job.get("labels") or []),
-            "device_identity": "not_reported",
+        check_run_url = job.get("check_run_url") or ""
+        match = re.search(r"/check-runs/(\\d+)$", check_run_url)
+        if not match:
+            continue
+        check_run_id = int(match.group(1))
+        status = job.get("status") or "unknown"
+        conclusion = job.get("conclusion")
+        state = (
+            "pending" if status != "completed" else
+            "success" if conclusion == "success" else
+            "skipped" if conclusion == "skipped" else
+            "failure" if conclusion in {"failure", "timed_out", "action_required"} else
+            "unknown"
+        )
+        result[check_run_id] = {
+            **base, "kind": kind, "state": state, "check_run_id": check_run_id,
+            "check_run_url": check_run_url, "job_id": job.get("id"),
+            "job_name": job.get("name") or "", "job_status": status,
+            "job_conclusion": conclusion, "runner_name": job.get("runner_name"),
+            "runner_id": job.get("runner_id"), "runner_group_name": job.get("runner_group_name"),
+            "runner_labels": list(job.get("labels") or []), "device_identity": "not_reported",
         }
     return result
-
 
 def workflow_evidence(repository: str, workflow_file: str, expected_sha: str = "", *, runner=subprocess.run) -> dict:
     """Read workflow evidence only when it matches the requested repository head."""
@@ -529,48 +538,19 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
     branch = run_gh(f"repos/{repository}/branches/{default_branch}", runner=runner) if default_branch else {}
     observed_sha = (branch.get("commit") or {}).get("sha") or ""
     validations = []
-    if observed_sha:
-        response = run_gh(
-            f"repos/{repository}/commits/{observed_sha}/check-runs?per_page=100",
-            runner=runner,
-        )
-        for check in response.get("check_runs", []):
-            name = (check.get("name") or "").lower()
-            kind = None
-            if name in {"cpu", "host tests", "host-tests"}:
-                kind = "host_tests"
-            elif name in {"cuda-compile", "cuda compile"}:
-                kind = "cuda_compile"
-            elif name == "gpu":
-                kind = "gpu_runtime"
-            if kind:
-                conclusion = check.get("conclusion")
-                state = (
-                    "pending"
-                    if check.get("status") != "completed"
-                    else "success"
-                    if conclusion == "success"
-                    else "skipped"
-                    if conclusion == "skipped"
-                    else "failure"
-                    if conclusion in {"failure", "timed_out", "action_required"}
-                    else "unknown"
-                )
-                validations.append(
-                    {
-                        "kind": kind,
-                        "state": state,
-                        "head_sha": observed_sha,
-                        "source": f"default branch {check.get('name')}",
-                        "url": check.get("html_url") or "",
-                        "details": conclusion or check.get("status") or "",
-                    }
-                )
-
     run_metadata = validation_run_metadata(repository, observed_sha, runner=runner) if observed_sha else {}
-    for item in validations:
-        item["metadata"] = run_metadata.get(item["kind"], {})
-
+    for check_run_id, metadata in sorted(run_metadata.items()):
+        validations.append(
+            {
+                "kind": metadata["kind"],
+                "state": metadata["state"],
+                "head_sha": observed_sha,
+                "source": f"default branch {metadata['job_name']}",
+                "url": metadata["check_run_url"],
+                "details": metadata["job_conclusion"] or metadata["job_status"],
+                "metadata": metadata,
+            }
+        )
     integration_evidence = {
         "label_review": workflow_evidence(repository, "label-review.yml", observed_sha, runner=runner),
         "issue_landing": workflow_evidence(repository, "issue-landing.yml", observed_sha, runner=runner),
