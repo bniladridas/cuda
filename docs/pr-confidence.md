@@ -14,7 +14,7 @@ reads.
 
 - Stable check name: `pr-evidence`. The numeric score is in the summary, not
   in the name.
-- Job: `.github/workflows/confidence.yml`.
+- Job: `.github/workflows/pr-confidence.yml`.
 - Recompute triggers: `pull_request_target` opened, synchronize, reopened,
   ready_for_review, converted_to_draft and edited; manual `workflow_dispatch`
   with a pull request number. Review submissions and thread resolution do not
@@ -118,7 +118,7 @@ the checks it summarizes required in their own right.
 
 ## Configuration
 
-`.github/confidence.yml` holds the versioned rubric inputs:
+`.github/pr-confidence.yml` holds the versioned rubric inputs:
 
 - `version`: currently `1`.
 - `critical_checks`: non-empty exact check names required for automated
@@ -162,7 +162,7 @@ python confidence/engine/confidence.py \
   --repo OWNER/NAME \
   --pr 123 \
   --head-sha <head-sha> \
-  --config .github/confidence.yml
+  --config .github/pr-confidence.yml
 ```
 
 Add `--wait` to poll the configured checks, `--summary <file>` to append the
@@ -174,7 +174,7 @@ evidence file can be rescored without network access:
 ```bash
 python confidence/engine/confidence.py \
   --evidence evidence.json \
-  --config .github/confidence.yml
+  --config .github/pr-confidence.yml
 ```
 
 ## Requiring the check

@@ -16,7 +16,7 @@ The workflow does not create or recolor repository labels.
 
 ## Merge policy
 
-The trusted policy lives in `.github/squash.json` on the default branch.
+The trusted policy lives in `.github/squash-merge.json` on the default branch.
 Only listed maintainers can trigger the operation. The workflow rejects bots,
 fork PRs, draft or closed PRs, stale heads, non-clean merge states, missing
 approval labels, and outstanding change requests. A separate GitHub review
@@ -24,7 +24,7 @@ approval is not required because applying the label is the maintainer's explicit
 authorization.
 
 The trusted policy explicitly lists required check-run names in
-`.github/squash.json`. Every configured check must be present and have
+`.github/squash-merge.json`. Every configured check must be present and have
 conclusion `success`; pending, skipped, neutral, failed, and missing required
 checks block the merge. Required commit-status contexts can be listed separately.
 The combined commit status must always be successful, including when its status

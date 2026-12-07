@@ -210,7 +210,7 @@ attempt to resolve textual conflicts during a rebase.
 
 The workflow:
 
-1. Accepts only a maintainer in the trusted `.github/squash.json`
+1. Accepts only a maintainer in the trusted `.github/squash-merge.json`
    allowlist and an open, non-draft, same-repository PR targeting `main`.
 2. Rejects protected PR branches and pins the exact PR head and live base
    commit before doing any work.
@@ -232,7 +232,7 @@ Configure the existing `OPENROUTER_API_KEY` secret and
 `PR_REBASE_TOKEN` secret. The latter needs contents write access. Configure
 the `pr-repair-write` environment with required reviewers and prevent
 self-review where available. The actor who applies `conflict:resolve` must
-be listed in `.github/squash.json`.
+be listed in `.github/squash-merge.json`.
 
 This is a guarded conflict-resolution proposal, not proof of semantic
 correctness. Review the uploaded patch and report before approving the
