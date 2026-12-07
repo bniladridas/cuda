@@ -94,6 +94,9 @@ jobs:
       - name: Test the issue landing engine
         run: python3 -m unittest discover -s issue-landing/tests
 
+      - name: Test CUDA Issue Intelligence
+        run: python3 -m unittest discover -s cuda-issue-intelligence/tests
+
       - name: Test the PR confidence engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2
@@ -228,7 +231,7 @@ jobs:
           coverage erase
           ran=0
           for suite in pr-confidence label-review pr-scope-guard pr-title \
-            format-repair squash-merge rebase-agent benchmarks repository-steward pr-create; do
+            format-repair squash-merge rebase-agent benchmarks repository-steward pr-create cuda-issue-intelligence; do
             if [ ! -d "$suite/tests" ]; then
               echo "Skipping $suite: tests directory not present"
               continue
