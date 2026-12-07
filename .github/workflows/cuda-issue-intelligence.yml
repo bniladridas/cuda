@@ -92,7 +92,7 @@ jobs:
               "gh", "api", f"repos/{os.environ['REPOSITORY']}/issues/{os.environ['ISSUE_NUMBER']}"
           ], text=True))
           digest = hashlib.sha256(
-              ((current.get("title") or "") + "\\n" + (current.get("body") or "")).encode()
+              ((current.get("title") or "") + "\n" + (current.get("body") or "")).encode()
           ).hexdigest()
           if digest != report.get("issue_digest"):
               raise SystemExit("issue changed after analysis; refusing to publish stale assessment")
@@ -118,7 +118,7 @@ jobs:
               ["gh", "api", f"repos/{repo}/issues/{number}"], text=True
           ))
           digest = hashlib.sha256(
-              ((issue.get("title") or "") + "\\n" + (issue.get("body") or "")).encode()
+              ((issue.get("title") or "") + "\n" + (issue.get("body") or "")).encode()
           ).hexdigest()
           if digest != report.get("issue_digest"):
               raise SystemExit("issue changed after analysis; refusing to publish stale assessment")
