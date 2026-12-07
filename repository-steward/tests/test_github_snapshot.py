@@ -186,8 +186,6 @@ text
         self.assertEqual(validation_run_metadata("example/repo", "abc", runner=runner), {})
 
     def test_validation_metadata_ignores_runs_for_other_commits(self):
-
-        def test_validation_metadata_ignores_runs_for_other_commits(self):
         payload = {
             "workflow_runs": [
                 {
@@ -403,8 +401,6 @@ text
         self.assertEqual(result[4321]["workflow_run_attempt"], 2)
 
     def test_validation_metadata_rejects_invalid_run_identity(self):
-
-        def test_validation_metadata_rejects_invalid_run_identity(self):
         payload = {
             "workflow_runs": [
                 {"id": True, "run_number": 10, "run_attempt": 1, "head_sha": "abc"},
