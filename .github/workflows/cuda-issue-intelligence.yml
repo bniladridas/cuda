@@ -141,6 +141,10 @@ jobs:
           ):
               subprocess.run([
                   "gh", "issue", "close", number, "--repo", repo, "--reason", "not planned",
-                  "--comment", "Closed by CUDA Issue Intelligence after a high-confidence, evidence-backed unrelated verdict. Reopen if this assessment missed relevant repository context."
+                  "--comment", (
+                      "Closed by CUDA Issue Intelligence after a high-confidence, "
+                      "evidence-backed unrelated verdict. Reopen if this assessment "
+                      "missed relevant repository context."
+                  )
               ], check=True)
           PY
