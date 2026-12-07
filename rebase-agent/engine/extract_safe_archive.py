@@ -34,9 +34,7 @@ def validate_members(members):
             parent = PurePosixPath(*parts[:index]).as_posix()
             if kinds.get(parent) == "file":
                 raise ValueError("file/directory path conflict in source archive")
-        if kind == "file" and any(
-            other.startswith(name + "/") for other in kinds if other != name
-        ):
+        if kind == "file" and any(other.startswith(name + "/") for other in kinds if other != name):
             raise ValueError("file/directory path conflict in source archive")
 
 
