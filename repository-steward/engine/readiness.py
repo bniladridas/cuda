@@ -44,7 +44,7 @@ def _select_current_evidence(current):
     if len(current) == 1:
         return current[0].state.value, current[0].details or current[0].source or current[0].state.value
 
-    ranked = [( _validated_run_order(item), item) for item in current]
+    ranked = [(_validated_run_order(item), item) for item in current]
     if all(order is not None for order, _ in ranked):
         latest_order = max(order for order, _ in ranked)
         latest = [item for order, item in ranked if order == latest_order]
@@ -178,7 +178,7 @@ def evaluate_readiness(
         health_state = (
             "failure"
             if errors
-            else ( "warning" if warnings and validated_policy["block_on_health_warnings"] else "success")
+            else ("warning" if warnings and validated_policy["block_on_health_warnings"] else "success")
         )
         record(
             "repository_health",
@@ -198,7 +198,7 @@ def evaluate_readiness(
             state = (
                 "success"
                 if reports and valid_count == len(reports)
-                else ( "failure" if invalid_count else "unavailable")
+                else ("failure" if invalid_count else "unavailable")
             )
             reason = f"{valid_count} valid benchmark result(s), {max(invalid_count, 0)} incomplete or invalid"
             record("benchmark_integrity", state, reason)
