@@ -47,7 +47,9 @@ class BenchmarkPublicationTests(unittest.TestCase):
         self.results = root / "results"
         self.build.mkdir()
         self.bin_dir.mkdir()
-        binary = self.build / "cuda_benchmarks"
+        binary_dir = self.build / "benchmarks"
+        binary_dir.mkdir()
+        binary = binary_dir / "cuda_benchmarks"
         binary.write_text(FAKE_BINARY, encoding="utf-8")
         binary.chmod(0o755)
         nvidia_smi = self.bin_dir / "nvidia-smi"
