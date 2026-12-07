@@ -1,0 +1,97 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from engine.analyze import AssessmentError, RepositoryReader, validate_result
+
+
+class RepositoryReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / "src").mkdir()
+        (self.root / "tests").mkdir()
+        (self.root / "src" / "kernel.cu").write_text("__global__ void kernel() {}\n", encoding="utf-8")
+        (self.root / "tests" / "test_kernel.py").write_text("def test_kernel():\n    assert True\n", encoding="utf-8")
+        (self.root / "README.md").write_text("# CUDA project\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        self.reader = RepositoryReader(self.root)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_lists_tracked_files(self):
+        result = self.reader.list_files()
+        self.assertEqual(result["count"], 3)
+        self.assertIn("src/kernel.cu", result["paths"])
+
+    def test_reads_tracked_file(self):
+        result = self.reader.read_file("src/kernel.cu")
+        self.assertIn("__global__", result["content"])
+
+    def test_rejects_untracked_file(self):
+        (self.root / "secret.txt").write_text("not tracked", encoding="utf-8")
+        self.assertIn("error", self.reader.read_file("secret.txt"))
+
+    def test_searches_repository(self):
+        result = self.reader.search_code("__global__")
+        self.assertEqual(result["hits"][0]["path"], "src/kernel.cu")
+
+    def test_rejects_path_outside_inventory(self):
+        self.assertIn("error", self.reader.read_file("../outside"))
+
+
+class ModelOutputTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / "a.py").write_text("def alpha():\n    return 1\n", encoding="utf-8")
+        (self.root / "b.py").write_text("def beta():\n    return 2\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        self.reader = RepositoryReader(self.root)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_verifies_exact_evidence(self):
+        result = validate_result({
+            "verdict": "related",
+            "confidence": 0.9,
+            "summary": "Relevant change.",
+            "suggested_action": "Implement the missing behavior.",
+            "reasoning": ["The implementation is in this repository."],
+            "missing_information": [],
+            "evidence": [{"path": "a.py", "quote": "def alpha():"}],
+        }, self.reader)
+        self.assertEqual(result["verdict"], "related")
+
+    def test_rejects_fabricated_evidence(self):
+        with self.assertRaises(AssessmentError):
+            validate_result({
+                "verdict": "related",
+                "confidence": 0.9,
+                "summary": "Relevant change.",
+                "suggested_action": "Investigate.",
+                "reasoning": ["Claim."],
+                "missing_information": [],
+                "evidence": [{"path": "a.py", "quote": "def nonexistent():"}],
+            }, self.reader)
+
+    def test_downgrades_weak_unrelated_verdict(self):
+        result = validate_result({
+            "verdict": "unrelated",
+            "confidence": 0.99,
+            "summary": "No connection.",
+            "suggested_action": "Ask a maintainer.",
+            "reasoning": ["Claim."],
+            "missing_information": [],
+            "evidence": [{"path": "a.py", "quote": "def alpha():"}],
+        }, self.reader)
+        self.assertEqual(result["verdict"], "uncertain")
+
+
+if __name__ == "__main__":
+    unittest.main()
