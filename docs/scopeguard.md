@@ -50,8 +50,8 @@ fails configuration validation, so drift is caught before the report runs.
 ## Running by hand
 
 Use Actions, **Scope Guard**, Run workflow, and enter a pull request number.
-The stable check name is `scopeguard-check`. The report appears in the run
-summary and as the `scopeguard-evidence` artifact.
+The branch-protection check context remains `PR Scope Guard`. The report is
+advisory and appears in the run summary and as the `scopeguard-evidence` artifact.
 
 ## Limitations
 
