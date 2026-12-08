@@ -314,7 +314,7 @@ def main() -> int:
     parser.add_argument("--actor", required=True)
     parser.add_argument("--event-head", required=True)
     parser.add_argument("--target-branch", required=True)
-    parser.add_argument("--config", default=".github/squash-merge.json")
+    parser.add_argument("--config", default=".github/squash.json")
     args = parser.parse_args()
 
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
