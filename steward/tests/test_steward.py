@@ -265,9 +265,7 @@ class StewardTests(unittest.TestCase):
         snapshot = {
             "repository": "owner/repo",
             "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open"}],
-            "pull_requests": [
-                {"number": 12, "title": "Change", "body": "Fixes #4", "state": "closed", "merged": True}
-            ],
+            "pull_requests": [{"number": 12, "title": "Change", "body": "Fixes #4", "state": "closed", "merged": True}],
         }
         result = analyze_tracking(snapshot)
         linked = result["issues"][0]["linked_prs"][0]
@@ -281,9 +279,7 @@ class StewardTests(unittest.TestCase):
     def test_github_timeline_cross_reference_is_verified(self):
         snapshot = {
             "repository": "owner/repo",
-            "issues": [
-                {"number": 4, "title": "Issue", "body": "", "state": "open", "linked_pr_numbers": [12]}
-            ],
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open", "linked_pr_numbers": [12]}],
             "pull_requests": [
                 {"number": 12, "title": "Change", "body": "No closing keyword", "state": "closed", "merged": True}
             ],
