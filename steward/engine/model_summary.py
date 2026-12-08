@@ -71,9 +71,7 @@ def summarize_report(report: dict, *, environ=None, opener=urlopen) -> dict:
             if content_length is not None:
                 try:
                     if int(content_length) > MAX_PROVIDER_RESPONSE_BYTES:
-                        raise ModelSummaryError(
-                            f"model provider response exceeds {MAX_PROVIDER_RESPONSE_BYTES} bytes"
-                        )
+                        raise ModelSummaryError(f"model provider response exceeds {MAX_PROVIDER_RESPONSE_BYTES} bytes")
                 except ValueError:
                     pass
             chunks = []
