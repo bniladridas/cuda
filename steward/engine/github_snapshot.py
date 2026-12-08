@@ -508,9 +508,7 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
                 "linked_pr_numbers": [],
             }
         )
-        timeline = run_gh(
-            f"repos/{repository}/issues/{number}/timeline?per_page=100", paginate=True, runner=runner
-        )
+        timeline = run_gh(f"repos/{repository}/issues/{number}/timeline?per_page=100", paginate=True, runner=runner)
         verified_prs = set()
         for event in timeline if isinstance(timeline, list) else []:
             source_issue = (event.get("source") or {}).get("issue") or {}
