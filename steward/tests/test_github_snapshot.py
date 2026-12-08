@@ -122,8 +122,63 @@ text
             results = root / "benchmarks" / "results"
             results.mkdir(parents=True)
             (results / "broken.json").write_text("{", encoding="utf-8")
-            with self.assertRaises(SnapshotError):
-                load_benchmark_results(root)
+            skipped = []
+            self.assertEqual(load_benchmark_results(root, skipped_files=skipped), [])
+            self.assertIn("invalid or unreadable JSON", skipped[0]["reason"])
+
+    def test_benchmark_result_accepts_exact_byte_limits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            (results / "exact.json").write_text("{}", encoding="utf-8")
+            skipped = []
+            with (
+                patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_FILE_BYTES", 2),
+                patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_TOTAL_BYTES", 2),
+            ):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(loaded, [{}])
+            self.assertEqual(skipped, [])
+
+    def test_benchmark_result_limits_are_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            (results / "a.json").write_text("{}", encoding="utf-8")
+            (results / "b.json").write_text("x" * 20, encoding="utf-8")
+            skipped = []
+            with patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_FILE_BYTES", 10):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(loaded, [{}])
+            self.assertEqual(skipped[0]["path"], "benchmarks/results/b.json")
+
+    def test_benchmark_result_aggregate_and_count_limits_are_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            for name in ("a.json", "b.json", "c.json"):
+                (results / name).write_text("{}", encoding="utf-8")
+            skipped = []
+            with patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_TOTAL_BYTES", 3):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(loaded, [{}])
+            self.assertEqual(len(skipped), 2)
+
+    def test_benchmark_result_file_count_limit_is_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            for name in ("a.json", "b.json", "c.json"):
+                (results / name).write_text("{}", encoding="utf-8")
+            skipped = []
+            with patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_FILES", 2):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(len(loaded), 2)
+            self.assertEqual(len(skipped), 1)
 
     def test_workflow_run_success_is_not_approval_evidence(self):
         payload = {
@@ -314,9 +369,11 @@ text
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             self.create_tracked_markdown_files(root, {"a.md": "a", "b.md": "b", "c.md": "c"})
+            skipped = []
             with patch.object(github_snapshot, "MAX_SNAPSHOT_FILES", 2):
-                with self.assertRaisesRegex(SnapshotError, "file-count limit"):
-                    load_repository_files(root)
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(len(loaded), 2)
+            self.assertEqual(skipped[0]["path"], "c.md")
 
     def test_snapshot_per_file_limit_accepts_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -330,8 +387,9 @@ text
             root = Path(temporary) / "repo"
             content = "a" * (github_snapshot.MAX_SNAPSHOT_FILE_BYTES + 1)
             self.create_tracked_markdown_files(root, {"oversized.md": content})
-            with self.assertRaisesRegex(SnapshotError, "per-file byte limit"):
-                load_repository_files(root)
+            skipped = []
+            self.assertEqual(load_repository_files(root, skipped_files=skipped), {})
+            self.assertIn("per-file byte limit", skipped[0]["reason"])
 
     def test_snapshot_aggregate_byte_limit_accepts_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -347,27 +405,45 @@ text
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cdef"})
+            skipped = []
             with (
                 patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
                 patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
             ):
-                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
-                    load_repository_files(root)
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(loaded, {"a.md": "ab"})
+            self.assertIn("aggregate byte limit", skipped[0]["reason"])
 
-    def test_snapshot_aggregate_byte_limit_counts_invalid_utf8_files(self):
+    def test_snapshot_aggregate_limit_skips_before_opening_file(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
-            invalid_content = bytes([0xFF]) * 4
-            self.create_tracked_markdown_files(
-                root,
-                {"a.md": invalid_content, "b.md": invalid_content, "c.md": invalid_content},
-            )
+            self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cdef"})
+            original_open = Path.open
+            opened = []
+
+            def record_open(path, *args, **kwargs):
+                opened.append(path.name)
+                return original_open(path, *args, **kwargs)
+
+            skipped = []
             with (
-                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 4),
-                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 10),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
+                patch.object(Path, "open", autospec=True, side_effect=record_open),
             ):
-                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
-                    load_repository_files(root)
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(loaded, {"a.md": "ab"})
+            self.assertEqual(opened, ["a.md"])
+            self.assertEqual(skipped[0]["path"], "b.md")
+            self.assertIn("aggregate byte limit", skipped[0]["reason"])
+
+    def test_invalid_utf8_files_are_reported_as_skipped(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"bad.md": bytes([0xFF])})
+            skipped = []
+            self.assertEqual(load_repository_files(root, skipped_files=skipped), {})
+            self.assertEqual(skipped[0]["reason"], "invalid UTF-8")
 
     def assert_tracked_symlink_rejected(self, target_kind):
         with tempfile.TemporaryDirectory() as temporary:
