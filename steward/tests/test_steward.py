@@ -14,6 +14,15 @@ from engine.validation import normalize_validation
 
 
 class StewardTests(unittest.TestCase):
+    def test_incomplete_snapshot_ingestion_is_visible_and_blocks_clean_readiness(self):
+        report = build_report({"files": {}, "file_ingestion": {"complete": False, "skipped": [{"path": "README.md", "reason": "unreadable"}]}, "benchmark_ingestion": {"complete": False, "skipped": [{"path": "benchmarks/results/run.json", "reason": "too large"}]}})
+        health = report["modules"]["repository_health"]
+        self.assertFalse(health["inspection_complete"])
+        self.assertEqual(health["skipped_files"][0]["path"], "README.md")
+        self.assertIn("snapshot.files_incomplete", {item["code"] for item in report["findings"]})
+        self.assertFalse(report["modules"]["release_readiness"]["ready"])
+        self.assertIn("benchmark.ingestion_incomplete", {item["code"] for item in report["findings"]})
+
     def test_issue_tracking_finds_unlinked_and_missing_acceptance(self):
         result = analyze_tracking(
             {"issues": [{"number": 4, "title": "Add kernel", "body": "", "state": "open"}], "pull_requests": []}

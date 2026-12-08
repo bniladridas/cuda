@@ -50,9 +50,18 @@ def build_report(snapshot: dict, *, include_model_summary: bool = False) -> dict
     }
 
     health = analyze_health(snapshot.get("files", {}))
+    file_ingestion = snapshot.get("file_ingestion") or {"complete": True, "skipped": []}
+    health["inspection_complete"] = bool(file_ingestion.get("complete", True))
+    health["skipped_files"] = file_ingestion.get("skipped", [])
+    if not health["inspection_complete"]:
+        health["findings"].append({"code": "snapshot.files_incomplete", "severity": "error", "summary": "Repository health inspection is incomplete because files were skipped.", "path": ""})
     report.modules["repository_health"] = health
 
     benchmark = analyze_benchmarks(snapshot.get("benchmark_results", []))
+    benchmark_ingestion = snapshot.get("benchmark_ingestion") or {"complete": True, "skipped": []}
+    report.modules["benchmark_ingestion"] = benchmark_ingestion
+    if not benchmark_ingestion.get("complete", True):
+        report.findings.append(Finding(code="benchmark.ingestion_incomplete", severity=Severity.WARNING, summary="Benchmark evidence is incomplete because result files were skipped.", evidence=tuple(item.get("path", "") for item in benchmark_ingestion.get("skipped", [])), blocking=False))
     report.modules["benchmark_integrity"] = benchmark
     for index, item in enumerate(benchmark["reports"]):
         if item["state"] != "valid":
