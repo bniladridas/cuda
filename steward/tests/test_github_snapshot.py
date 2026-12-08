@@ -139,6 +139,32 @@ text
             self.assertEqual(loaded, [{}])
             self.assertEqual(skipped[0]["path"], "benchmarks/results/b.json")
 
+    def test_benchmark_result_aggregate_and_count_limits_are_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            for name in ("a.json", "b.json", "c.json"):
+                (results / name).write_text("{}", encoding="utf-8")
+            skipped = []
+            with patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_TOTAL_BYTES", 3):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(loaded, [{}])
+            self.assertEqual(len(skipped), 2)
+
+    def test_benchmark_result_file_count_limit_is_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            for name in ("a.json", "b.json", "c.json"):
+                (results / name).write_text("{}", encoding="utf-8")
+            skipped = []
+            with patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_FILES", 2):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(len(loaded), 2)
+            self.assertEqual(len(skipped), 1)
+
     def test_workflow_run_success_is_not_approval_evidence(self):
         payload = {
             "workflow_runs": [
