@@ -169,12 +169,12 @@ def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
             if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
                 skipped.append({"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"})
                 continue
+            total_input_bytes += len(content)
             try:
                 decoded = content.decode("utf-8")
             except UnicodeError:
                 skipped.append({"path": relative, "reason": "invalid UTF-8"})
                 continue
-            total_input_bytes += len(content)
             result[relative] = decoded
         except SnapshotError:
             raise
@@ -212,6 +212,7 @@ def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
             if len(content) > MAX_BENCHMARK_RESULT_FILE_BYTES:
                 skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"})
                 continue
+            total_bytes += len(content)
             value = json.loads(content.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             skipped.append({"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"})
@@ -219,7 +220,6 @@ def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
         if not isinstance(value, dict):
             skipped.append({"path": relative, "reason": "JSON value is not an object"})
             continue
-        total_bytes += len(content)
         results.append(value)
     return results
 
