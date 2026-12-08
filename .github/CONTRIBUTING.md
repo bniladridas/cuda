@@ -34,7 +34,7 @@ device, so a missing device fails the run instead of warning.
 Use `[scope] Short action-oriented description` for every pull request title.
 Choose the most specific scope that describes the main area of the change. The
 allowed scopes and their meanings are maintained in
-[.github/pr-scopes.json](https://github.com/bniladridas/cuda/blob/main/.github/pr-scopes.json).
+[.github/scopes.json](https://github.com/bniladridas/cuda/blob/main/.github/scopes.json).
 Add a scope there when a new area of work needs one, rather than introducing an
 undocumented variation.
 
@@ -46,11 +46,11 @@ Examples include `[kernels] Add tiled matrix multiplication`,
 `[benchmarks] Improve benchmark reliability`, `[tests] Cover empty reductions`,
 `[build] Simplify CUDA architecture configuration`, `[docs] Clarify GPU
 validation requirements`, and `[ci] Run CPU validation on pull requests`.
-Use `[pr-confidence]`, `[label-review]` or `[pr-scope-guard]` for changes
+Use `[confidence]`, `[labels]` or `[scopeguard]` for changes
 specific to those systems, and `[automation]` for repository automation that
 does not fit a more specific scope.
 
-The `pr-scope-check` check is advisory. It reports when the declared scope does
+The `PR Scope Guard` check is advisory. It reports when the declared scope does
 not match the changed files, but it does not block a pull request. Fix a
 mismatch or explain the cross-scope change in the pull request.
 
@@ -78,7 +78,7 @@ python3 -m pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 coverage erase
-for suite in pr-confidence label-review pr-scope-guard pr-title pr-create format-repair cuda-review; do
+for suite in confidence labels scopeguard prtitle prcreate format review; do
   if [ -d "$suite/tests" ]; then
     coverage run --append -m unittest discover -s "$suite/tests"
   fi
@@ -86,7 +86,7 @@ done
 coverage report --show-missing --omit="*/tests/*,*/test_*.py"
 ```
 
-The C++ quality workflow policy test lives in `pr-confidence/tests` and runs with
+The C++ quality workflow policy test lives in `confidence/tests` and runs with
 the other Python suites.
 
 ## Performance claims
@@ -162,7 +162,7 @@ should be a draft.
 
 The workflow compares the branch with its target, asks the configured model for
 a scoped title and a diff-grounded description, validates the title against
-`.github/pr-scopes.json`, and opens the pull request using the CUDA Actions
+`.github/scopes.json`, and opens the pull request using the CUDA Actions
 GitHub App. The pull request creator is `cuda-actions[bot]`; commit authorship
 is unchanged. The existing PR review workflows then run, including the separate
 PR metadata proposal. The creator does not apply labels or milestones.

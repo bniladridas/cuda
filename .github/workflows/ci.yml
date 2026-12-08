@@ -37,8 +37,8 @@ jobs:
   # the host references are correct, C++ and CUDA sources are formatted, host
   # C++ passes clang-tidy, the CUDA test binaries are absent rather than
   # silently passing, the workflow and repository YAML pass actionlint and
-  # yamllint, and the label-review, PR confidence, PR Scope Guard, formatting
-  # repair, squash-merge, rebase safety, and CUDA Review engines pass their tests.
+  # yamllint, and the labels, confidence, scope guard, formatting
+  # repair, squash, rebase safety, and CUDA Review engines pass their tests.
   # Python-only PR title and PR creation suites run in the separate Python job.
   cpu:
     runs-on: ubuntu-latest
@@ -87,47 +87,47 @@ jobs:
       - name: Test the label review engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2 jsonschema==4.23.0
-          python3 -m unittest discover -s label-review/tests
+          python3 -m unittest discover -s labels/tests
 
       - name: Test GPU CI authorization policy
-        run: python3 -m unittest discover -s gpu-ci-policy/tests
+        run: python3 -m unittest discover -s gpupolicy/tests
 
       - name: Test the issue landing engine
-        run: python3 -m unittest discover -s issue-landing/tests
+        run: python3 -m unittest discover -s landing/tests
 
       - name: Test CUDA Issue Intelligence
-        run: python3 -m unittest discover -s cuda-issue-intelligence/tests
+        run: python3 -m unittest discover -s issueintel/tests
 
-      - name: Test the PR confidence engine
+      - name: Test the confidence engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2
-          python3 -m unittest discover -s pr-confidence/tests
+          python3 -m unittest discover -s confidence/tests
 
-      - name: Test the PR Scope Guard engine
+      - name: Test the scope guard engine
         run: |
           python3 -m pip install --disable-pip-version-check --quiet pyyaml==6.0.2 jsonschema==4.23.0
-          python3 -m unittest discover -s pr-scope-guard/tests
+          python3 -m unittest discover -s scopeguard/tests
 
       - name: Test the formatting repair engine
-        run: python3 -m unittest discover -s format-repair/tests
+        run: python3 -m unittest discover -s format/tests
 
-      - name: Test the squash-merge policy engine
-        run: python3 -m unittest discover -s squash-merge/tests
+      - name: Test the squash policy engine
+        run: python3 -m unittest discover -s squash/tests
 
       - name: Test the safe rebase engine
-        run: python3 -m unittest discover -s rebase-agent/tests
+        run: python3 -m unittest discover -s rebase/tests
 
       - name: Test the separate merge integration engine
-        run: python3 -m unittest discover -s rebase-agent/tests -p 'test_merge_agent.py'
+        run: python3 -m unittest discover -s rebase/tests -p 'test_merge_agent.py'
 
       - name: Test GitHub API tree inspection
-        run: python3 -m unittest discover -s rebase-agent/tests -p 'test_tree_inspector.py'
+        run: python3 -m unittest discover -s rebase/tests -p 'test_tree_inspector.py'
 
       - name: Test bounded repair agent
-        run: python3 -m unittest discover -s rebase-agent/tests -p 'test_repair_agent.py'
+        run: python3 -m unittest discover -s rebase/tests -p 'test_repair_agent.py'
 
       - name: Test CUDA Review publisher
-        run: python3 -m unittest discover -s cuda-review/tests
+        run: python3 -m unittest discover -s review/tests
 
       - name: Test runner skip handling
         run: bash tests/test_runner.sh
@@ -230,8 +230,8 @@ jobs:
           set -euo pipefail
           coverage erase
           ran=0
-          for suite in pr-confidence label-review pr-scope-guard pr-title \
-            format-repair squash-merge rebase-agent benchmarks repository-steward pr-create cuda-issue-intelligence; do
+          for suite in confidence labels scopeguard prtitle \
+            format squash rebase benchmarks steward prcreate issueintel; do
             if [ ! -d "$suite/tests" ]; then
               echo "Skipping $suite: tests directory not present"
               continue
@@ -254,72 +254,6 @@ jobs:
           name: python-coverage
           path: coverage.xml
           if-no-files-found: warn
-
-  # Backward-compatible policy aliases. The protected merge policy on
-  # main still expects these names; each alias only succeeds after the
-  # corresponding trusted pull_request_target assessment succeeds for the
-  # exact PR head SHA.
-  pr-confidence-policy:
-    name: PR Confidence
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      checks: read
-    steps:
-      - name: Wait for trusted PR confidence assessment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPSTREAM_CHECK: pr-evidence
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 40); do
-            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
-              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
-              if length == 0 then "missing"
-              else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
-              end
-            ')"
-            case "$state" in
-              success) exit 0 ;;
-              missing|pending) echo "Waiting for $UPSTREAM_CHECK ($attempt/40)"; sleep 15 ;;
-              *) echo "Trusted $UPSTREAM_CHECK check concluded: $state" >&2; exit 1 ;;
-            esac
-          done
-          echo "Timed out waiting for trusted $UPSTREAM_CHECK check" >&2
-          exit 1
-
-  pr-scope-policy:
-    name: PR Scope Guard
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      checks: read
-    steps:
-      - name: Wait for trusted PR scope assessment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPSTREAM_CHECK: pr-scope-check
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 40); do
-            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs?per_page=100" --jq '
-              [.check_runs[] | select(.name == env.UPSTREAM_CHECK)] |
-              if length == 0 then "missing"
-              else max_by(.id) | if .status != "completed" then "pending" else (.conclusion // "unknown") end
-              end
-            ')"
-            case "$state" in
-              success) exit 0 ;;
-              missing|pending) echo "Waiting for $UPSTREAM_CHECK ($attempt/40)"; sleep 15 ;;
-              *) echo "Trusted $UPSTREAM_CHECK check concluded: $state" >&2; exit 1 ;;
-            esac
-          done
-          echo "Timed out waiting for trusted $UPSTREAM_CHECK check" >&2
-          exit 1
 
   # Compile CUDA device code on a hosted runner without requiring an NVIDIA
   # device. This validates NVCC compilation only; no test binary is executed.

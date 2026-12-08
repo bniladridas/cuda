@@ -1,0 +1,151 @@
+name: Rebase
+
+on:
+  pull_request_target:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: rebase-approved-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  rebase:
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'rebase:approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted default-branch policy
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify maintainer authorization and exact PR state
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_ACTOR: ${{ github.actor }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          EVENT_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          jq -e --arg actor "$EVENT_ACTOR" '.maintainers | index($actor) != null' .github/squash.json >/dev/null
+          gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > pr.json
+
+          jq_args=(
+            --arg repo "$REPOSITORY"
+            --arg head_sha "$EVENT_HEAD_SHA"
+            --arg head_ref "$EVENT_HEAD_REF"
+            --arg base_ref "$EVENT_BASE_REF"
+          )
+          jq -e "${jq_args[@]}" '
+            .state == "open" and
+            .merged == false and
+            .draft == false and
+            .head.repo.full_name == $repo and
+            .base.repo.full_name == $repo and
+            .head.sha == $head_sha and
+            .head.ref == $head_ref and
+            .base.ref == $base_ref and
+            .base.ref == "main"
+          ' pr.json >/dev/null
+
+          test "$EVENT_HEAD_REF" != "main"
+          test "$EVENT_HEAD_REF" != "$EVENT_BASE_REF"
+          git check-ref-format --branch "$EVENT_HEAD_REF"
+          encoded_ref="$(jq -rn --arg ref "$EVENT_HEAD_REF" '$ref | @uri')"
+          branch_info="$(gh api "repos/$REPOSITORY/branches/$encoded_ref")"
+          jq -e '.protected == false' <<<"$branch_info" >/dev/null
+
+          BASE_SHA="$(gh api "repos/$REPOSITORY/git/ref/heads/$EVENT_BASE_REF" --jq '.object.sha')"
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          {
+            echo "head_ref=$EVENT_HEAD_REF"
+            echo "head_sha=$EVENT_HEAD_SHA"
+            echo "base_ref=$EVENT_BASE_REF"
+            echo "base_sha=$BASE_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Rebase the PR branch and push with an exact lease
+        env:
+          GH_TOKEN: ${{ secrets.PR_REBASE_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REF: ${{ steps.verify.outputs.head_ref }}
+          HEAD_SHA: ${{ steps.verify.outputs.head_sha }}
+          BASE_REF: ${{ steps.verify.outputs.base_ref }}
+          BASE_SHA: ${{ steps.verify.outputs.base_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || {
+            echo "Configure PR_REBASE_TOKEN with repository contents write access." >&2
+            exit 1
+          }
+          gh auth setup-git
+          git config user.name "cuda-pr-rebase"
+          git config user.email "cuda-pr-rebase@users.noreply.github.com"
+
+          git fetch --no-tags origin \
+            "refs/heads/$HEAD_REF:refs/remotes/origin/approved-pr" \
+            "refs/heads/$BASE_REF:refs/remotes/origin/approved-base"
+          test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$HEAD_SHA"
+          test "$(git rev-parse refs/remotes/origin/approved-base)" = "$BASE_SHA"
+          git switch --detach "$HEAD_SHA"
+
+          if git merge-base --is-ancestor "$BASE_SHA" HEAD; then
+            echo "PR #$PR_NUMBER is already based on $BASE_REF ($BASE_SHA)."
+            exit 0
+          fi
+
+          if ! git rebase "$BASE_SHA"; then
+            conflicts="$(git diff --name-only --diff-filter=U || true)"
+            git rebase --abort || true
+            echo "Rebase stopped. No branch update was made." >&2
+            if [ -n "$conflicts" ]; then
+              printf 'Conflicting paths: %s\n' "$conflicts" >&2
+            else
+              echo "Git reported a rebase failure without unmerged paths." >&2
+            fi
+            exit 1
+          fi
+
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(gh api "repos/$REPOSITORY/git/ref/heads/$HEAD_REF" --jq '.object.sha')" = "$HEAD_SHA"
+          test "$(gh api "repos/$REPOSITORY/git/ref/heads/$BASE_REF" --jq '.object.sha')" = "$BASE_SHA"
+          gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > pr-before-push.json
+
+          jq_args=(
+            --arg repo "$REPOSITORY"
+            --arg head_sha "$HEAD_SHA"
+            --arg head_ref "$HEAD_REF"
+            --arg base_ref "$BASE_REF"
+          )
+          jq -e "${jq_args[@]}" '
+            .state == "open" and
+            .merged == false and
+            .draft == false and
+            .head.repo.full_name == $repo and
+            .base.repo.full_name == $repo and
+            .head.sha == $head_sha and
+            .head.ref == $head_ref and
+            .base.ref == $base_ref
+          ' pr-before-push.json >/dev/null
+
+          git push --force-with-lease="refs/heads/$HEAD_REF:$HEAD_SHA" \
+            origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Rebased PR #$PR_NUMBER onto $BASE_REF ($BASE_SHA)."
+          echo "The PR remains open and requires its normal review and merge process."

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "approval_label": "squash:approved",
+  "maintainers": [
+    "bniladridas"
+  ],
+  "target_branch": "main",
+  "merge_method": "squash",
+  "required_check_runs": [
+    "cpu",
+    "python",
+    "PR Confidence",
+    "PR Scope Guard"
+  ],
+  "required_status_contexts": []
+}

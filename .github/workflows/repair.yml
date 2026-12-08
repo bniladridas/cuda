@@ -1,0 +1,491 @@
+name: PR Repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: PR number
+        required: true
+        type: number
+      operation:
+        description: Explicit integration mode
+        required: true
+        type: choice
+        options: [rebase, merge]
+      expected_head_sha:
+        description: Exact approved PR head SHA
+        required: true
+        type: string
+      expected_base_sha:
+        description: Exact approved base SHA
+        required: true
+        type: string
+      approval:
+        description: Type UPDATE <PR> <HEAD_SHA> <BASE_SHA> <OPERATION>
+        required: true
+        type: string
+      review_feedback:
+        description: Optional reviewer comment or requested change, up to 10000 bytes
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-repair-${{ inputs.pull_request }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      branch: ${{ steps.gate.outputs.branch }}
+      base_branch: ${{ steps.gate.outputs.base_branch }}
+      head_sha: ${{ steps.gate.outputs.head_sha }}
+      base_sha: ${{ steps.gate.outputs.base_sha }}
+      operation: ${{ steps.gate.outputs.operation }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REF: ${{ github.ref }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          OPERATION: ${{ inputs.operation }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          EXPECTED_BASE_SHA: ${{ inputs.expected_base_sha }}
+          APPROVAL: ${{ inputs.approval }}
+          REPAIR_MAINTAINERS: ${{ vars.REPAIR_MAINTAINERS }}
+          REPAIR_REBASE_ENABLED: ${{ vars.REPAIR_REBASE_ENABLED }}
+          REPAIR_MERGE_ENABLED: ${{ vars.REPAIR_MERGE_ENABLED }}
+          REPAIR_WRITE_ENVIRONMENT_CONFIRMED: ${{ vars.REPAIR_WRITE_ENVIRONMENT_CONFIRMED }}
+        run: |
+          set -euo pipefail
+          python3 rebase/engine/authorization_gate.py > gate.env
+          cat gate.env >> "$GITHUB_OUTPUT"
+
+  snapshot:
+    needs: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.authorize.outputs.head_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Export source snapshot and complete diff
+        env:
+          BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
+          BASE_SHA: ${{ needs.authorize.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.authorize.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          test "$(git rev-parse "refs/remotes/origin/$BASE_BRANCH")" = "$BASE_SHA"
+          git archive --format=tar HEAD > source.tar
+          git diff --binary --full-index "$BASE_SHA...$HEAD_SHA" > pr.diff
+          git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > pr-files.txt
+          test -s pr.diff
+          test -s pr-files.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-source-snapshot
+          path: |
+            source.tar
+            pr.diff
+            pr-files.txt
+          if-no-files-found: error
+          retention-days: 2
+
+  agent:
+    needs: [authorize, snapshot]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: pr-source-snapshot
+          path: input
+      - name: Prepare inert source snapshot
+        run: |
+          set -euo pipefail
+          mkdir source
+          python3 rebase/engine/extract_safe_archive.py input/source.tar source
+          git -C source init -q
+          git -C source config user.name "repair-agent"
+          git -C source config user.email "repair-agent@users.noreply.github.com"
+          git -C source add -A
+          git -C source commit -qm "PR source snapshot"
+      - name: Inspect live GitHub trees using read-only API access
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
+          EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          python3 rebase/engine/tree_inspector.py \
+            --repository "$REPOSITORY" --pull-request "$PR_NUMBER" \
+            --output tree-inspection.json
+          python3 rebase/engine/verify_tree_inspection.py \
+            tree-inspection.json "$EXPECTED_HEAD" "$EXPECTED_BASE"
+      - name: Run bounded OpenRouter review and repair proposal
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REVIEW_FEEDBACK: ${{ inputs.review_feedback }}
+          # Defaults to 60000; the agent enforces a maximum of 120000.
+          REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
+        run: |
+          set -euo pipefail
+          python3 rebase/engine/write_feedback.py feedback.txt
+          python3 rebase/engine/repair_agent.py \
+            --source source --diff input/pr.diff --files input/pr-files.txt \
+            --feedback feedback.txt --report agent-report.json
+          git -C source diff --cached --binary --full-index > proposed.patch
+          test -s proposed.patch
+          python3 rebase/engine/verify_agent_report.py agent-report.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repair-proposal
+          path: |
+            proposed.patch
+            agent-report.json
+            tree-inspection.json
+          if-no-files-found: error
+          retention-days: 2
+
+  prepare:
+    needs: [authorize, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      result_sha: ${{ steps.prepare.outputs.result_sha }}
+      result_tree: ${{ steps.prepare.outputs.result_tree }}
+      diff_sha256: ${{ steps.prepare.outputs.diff_sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.authorize.outputs.head_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: repair-proposal
+          path: proposal
+      - name: Apply proposed patch and integrate without executing PR code
+        id: prepare
+        env:
+          BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
+          HEAD_SHA: ${{ needs.authorize.outputs.head_sha }}
+          BASE_SHA: ${{ needs.authorize.outputs.base_sha }}
+          OPERATION: ${{ needs.authorize.outputs.operation }}
+        run: |
+          set -euo pipefail
+          git config user.name "cuda-pr-repair"
+          git config user.email "cuda-pr-repair@users.noreply.github.com"
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git apply --check --whitespace=error proposal/proposed.patch
+          git apply --whitespace=error proposal/proposed.patch
+          git add -A -f
+          git diff --cached --name-only --no-renames -z > staged-files.bin
+          python3 - staged-files.bin <<'PY'
+          import sys
+          from pathlib import PurePosixPath
+
+          protected_prefixes = (
+              ".github/", ".circleci/", ".buildkite/", ".husky/",
+              ".devcontainer/", ".gitlab/", ".teamcity/", "ci/", "hooks/",
+              "scripts/", "deploy/", "infra/", "rebase/",
+          )
+          protected_names = {
+              ".gitattributes", ".gitignore", ".gitmodules", ".pre-commit-config.yaml",
+              "azure-pipelines.yml", "build.gradle", "build.gradle.kts", "cargo.toml",
+              "cargo.lock", "cmakelists.txt", "codeowners", "composer.json",
+              "composer.lock", "dockerfile", "gemfile", "gemfile.lock", "go.mod",
+              "go.sum", "gradle.lockfile", "makefile", "package.json",
+              "package-lock.json", "pipfile", "pipfile.lock", "poetry.lock",
+              "pom.xml", "pyproject.toml", "requirements.txt", "requirements-dev.txt",
+              "setup.cfg", "setup.py", "taskfile.yml", "uv.lock", "yarn.lock",
+              "pnpm-lock.yaml",
+          }
+
+          with open(sys.argv[1], "rb") as stream:
+              raw_paths = stream.read()
+          if not raw_paths:
+              raise SystemExit("repair policy: no changed paths supplied")
+          paths = [item.decode("utf-8", errors="strict") for item in raw_paths.split(b"\0") if item]
+          for path in paths:
+              if not path or path.startswith("/") or "\\" in path:
+                  raise SystemExit("repair policy: unsafe changed path")
+              parts = PurePosixPath(path).parts
+              if ".." in parts:
+                  raise SystemExit("repair policy: unsafe changed path")
+              normalized = path.lower()
+              name = parts[-1].lower()
+              protected = (
+                  any(
+                      normalized.startswith(prefix) or ("/" + prefix) in normalized
+                      for prefix in protected_prefixes
+                  )
+                  or name in protected_names
+                  or (name.startswith("requirements") and name.endswith(".txt"))
+                  or name.endswith((".yaml", ".yml", ".sh", ".bash", ".ps1", ".bat", ".cmd", ".lock"))
+                  or name.startswith("dockerfile")
+              )
+              if protected:
+                  raise SystemExit("repair policy: model-generated patch modifies protected path: " + repr(path))
+          PY
+          rm staged-files.bin
+          git commit -m "fix: apply reviewed PR repair proposal"
+          git fetch --no-tags origin "refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+          test "$(git rev-parse "refs/remotes/origin/$BASE_BRANCH")" = "$BASE_SHA"
+          if [ "$OPERATION" = rebase ]; then
+            git rebase "$BASE_SHA"
+          elif [ "$OPERATION" = merge ]; then
+            git merge --no-ff --no-edit "$BASE_SHA"
+          else
+            echo "unsupported operation" >&2
+            exit 1
+          fi
+          git diff --check "$BASE_SHA"...HEAD
+          git diff --stat "$BASE_SHA"...HEAD > prepared-diff-stat.txt
+          git archive --format=tar HEAD > final-source.tar
+          git diff --binary --full-index "$BASE_SHA...HEAD" > final.diff
+          git diff --name-only --no-renames -z "$BASE_SHA...HEAD" > final-files.txt
+          git rev-parse HEAD > prepared-sha.txt
+          git rev-parse "HEAD^{tree}" > prepared-tree.txt
+          sha256sum final.diff | cut -d ' ' -f 1 > final-diff.sha256
+          git bundle create prepared.bundle HEAD
+          {
+            echo "result_sha=$(cat prepared-sha.txt)"
+            echo "result_tree=$(cat prepared-tree.txt)"
+            echo "diff_sha256=$(cat final-diff.sha256)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared-integration
+          path: |
+            prepared.bundle
+            prepared-sha.txt
+            prepared-tree.txt
+            final-diff.sha256
+            prepared-diff-stat.txt
+            final-source.tar
+            final.diff
+            final-files.txt
+          if-no-files-found: error
+          retention-days: 2
+
+  final-review:
+    needs: [authorize, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-integration
+          path: input
+      - name: Prepare inert final source snapshot
+        run: |
+          set -euo pipefail
+          mkdir source
+          python3 rebase/engine/extract_safe_archive.py input/final-source.tar source
+          git -C source init -q
+          git -C source config user.name "repair-agent"
+          git -C source config user.email "repair-agent@users.noreply.github.com"
+          git -C source add -A
+          git -C source commit -qm "Final candidate snapshot"
+      - name: Bind environment approval to the exact final diff
+        env:
+          PR_NUMBER: ${{ inputs.pull_request }}
+          OPERATION: ${{ needs.authorize.outputs.operation }}
+          EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
+          EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
+          RESULT_SHA: ${{ needs.prepare.outputs.result_sha }}
+          EXPECTED_DIFF_SHA256: ${{ needs.prepare.outputs.diff_sha256 }}
+        run: |
+          set -euo pipefail
+          actual_diff_sha256="$(sha256sum input/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "$EXPECTED_DIFF_SHA256"
+          test "$(cat input/final-diff.sha256)" = "$EXPECTED_DIFF_SHA256"
+          {
+            echo "## PR repair write approval"
+            echo "Review the exact final.diff in the prepared-integration artifact before approving"
+            echo "the pr-repair-write environment deployment."
+            echo
+            echo "- Pull request: #$PR_NUMBER"
+            echo "- Operation: $OPERATION"
+            echo "- Approved starting head: $EXPECTED_HEAD"
+            echo "- Approved base: $EXPECTED_BASE"
+            echo "- Candidate result: $RESULT_SHA"
+            echo "- Final diff SHA-256: $actual_diff_sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Review the complete final diff without allowing edits
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REVIEW_FEEDBACK: ${{ inputs.review_feedback }}
+          # Defaults to 60000; the agent enforces a maximum of 120000.
+          REPAIR_AGENT_TOKEN_BUDGET: ${{ vars.REPAIR_AGENT_TOKEN_BUDGET }}
+        run: |
+          set -euo pipefail
+          python3 rebase/engine/write_feedback.py feedback.txt
+          python3 rebase/engine/repair_agent.py \
+            --source source --diff input/final.diff \
+            --files input/final-files.txt --feedback feedback.txt \
+            --report final-review.json --review-only
+          python3 rebase/engine/verify_agent_report.py final-review.json --final
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-review
+          path: final-review.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [authorize, prepare, final-review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pr-repair-write
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: true
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-integration
+          path: prepared
+      - uses: actions/download-artifact@v8
+        with:
+          name: final-review
+          path: review
+      - uses: actions/download-artifact@v8
+        with:
+          name: repair-proposal
+          path: proposal
+      - name: Verify review, bundle, and exact refs before branch update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.authorize.outputs.branch }}
+          BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
+          EXPECTED_HEAD: ${{ needs.authorize.outputs.head_sha }}
+          EXPECTED_BASE: ${{ needs.authorize.outputs.base_sha }}
+          OPERATION: ${{ needs.authorize.outputs.operation }}
+          RESULT_SHA: ${{ needs.prepare.outputs.result_sha }}
+          RESULT_TREE: ${{ needs.prepare.outputs.result_tree }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+        run: |
+          set -euo pipefail
+          assert_pr_open() {
+            local current_number
+            current_number="$(
+              gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+                --jq 'select(.state == "open" and .merged == false) | .number'
+            )"
+            if [ "$current_number" != "$PR_NUMBER" ]; then
+              echo "PR is no longer open and unmerged; refusing to publish" >&2
+              exit 1
+            fi
+          }
+          python3 rebase/engine/verify_agent_report.py review/final-review.json --final
+          git fetch --no-tags origin \
+            "refs/heads/$BRANCH:refs/remotes/origin/approved-pr" \
+            "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
+          test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse refs/remotes/origin/approved-base)" = "$EXPECTED_BASE"
+          actual_diff_sha256="$(sha256sum prepared/final.diff | cut -d ' ' -f 1)"
+          test "$actual_diff_sha256" = "${{ needs.prepare.outputs.diff_sha256 }}"
+          test "$(cat prepared/final-diff.sha256)" = "$actual_diff_sha256"
+          git bundle verify prepared/prepared.bundle
+          git fetch prepared/prepared.bundle HEAD:refs/repair/prepared
+          test "$(git rev-parse refs/repair/prepared)" = "$RESULT_SHA"
+          test "$(git rev-parse "refs/repair/prepared^{tree}")" = "$RESULT_TREE"
+          if [ "$OPERATION" = rebase ]; then
+            git merge-base --is-ancestor "$EXPECTED_BASE" "$RESULT_SHA"
+            git fetch --no-tags origin \
+              "refs/heads/$BRANCH:refs/remotes/origin/approved-pr" \
+              "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
+            test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse refs/remotes/origin/approved-base)" = "$EXPECTED_BASE"
+            assert_pr_open
+            git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" origin "$RESULT_SHA:refs/heads/$BRANCH"
+          elif [ "$OPERATION" = merge ]; then
+            read -r commit parent1 parent2 extra < <(git rev-list --parents -n 1 "$RESULT_SHA")
+            test "$commit" = "$RESULT_SHA"
+            git merge-base --is-ancestor "$EXPECTED_HEAD" "$parent1"
+            test "$parent2" = "$EXPECTED_BASE"
+            test -z "${extra:-}"
+            git fetch --no-tags origin \
+              "refs/heads/$BRANCH:refs/remotes/origin/approved-pr" \
+              "refs/heads/$BASE_BRANCH:refs/remotes/origin/approved-base"
+            test "$(git rev-parse refs/remotes/origin/approved-pr)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse refs/remotes/origin/approved-base)" = "$EXPECTED_BASE"
+            assert_pr_open
+            git push origin "$RESULT_SHA:refs/heads/$BRANCH"
+          else
+            echo "unsupported operation" >&2
+            exit 1
+          fi
+          python3 rebase/engine/write_audit.py
+      - name: Wait for post-update checks and record conclusions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT_SHA: ${{ needs.prepare.outputs.result_sha }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$RESULT_SHA/check-runs" > checks.json
+            if python3 rebase/engine/checks_complete.py checks.json
+            then
+              break
+            fi
+            sleep 10
+          done
+          python3 rebase/engine/summarize_checks.py checks.json audit.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pr-repair-audit-${{ inputs.pull_request }}
+          path: |
+            audit.json
+            checks.json
+          if-no-files-found: warn
+          retention-days: 90
