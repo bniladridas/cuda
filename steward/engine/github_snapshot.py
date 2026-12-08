@@ -571,15 +571,27 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
                 "dependency_numbers": issue_dependencies(body, number),
                 "acceptance_criteria": criteria_from_body(body),
                 "acceptance_criteria_status": acceptance_criteria_status_from_body(body),
+                "linked_pr_numbers": [],
             }
         )
+        timeline = run_gh(f"repos/{repository}/issues/{number}/timeline?per_page=100", paginate=True, runner=runner)
+        verified_prs = set()
+        for event in timeline if isinstance(timeline, list) else []:
+            source_issue = (event.get("source") or {}).get("issue") or {}
+            if (
+                event.get("event") == "cross-referenced"
+                and source_issue.get("pull_request")
+                and type(source_issue.get("number")) is int
+            ):
+                verified_prs.add(source_issue["number"])
+        issues[-1]["linked_pr_numbers"] = sorted(verified_prs)
 
     pull_requests = []
     for item in pr_rows:
         number = int(item["number"])
         head_sha = (item.get("head") or {}).get("sha") or ""
         body = item.get("body") or ""
-        linked = sorted({int(value) for value in ISSUE_REF.findall((item.get("title") or "") + "\n" + body)})
+        linked = []
         checks = []
         if head_sha:
             response = run_gh(

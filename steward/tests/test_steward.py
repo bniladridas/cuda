@@ -294,6 +294,68 @@ class StewardTests(unittest.TestCase):
         self.assertIn("acceptance criteria are not all explicitly checked", readiness["blockers"])
         self.assertIn("one or more linked pull requests are not verified merged", readiness["blockers"])
 
+    def test_issue_tracking_ignores_generic_code_quoted_and_external_references(self):
+        snapshot = {
+            "repository": "owner/repo",
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open"}],
+            "pull_requests": [
+                {
+                    "number": 12,
+                    "title": "Mention #4",
+                    "body": "`Fixes #4`\n> Closes #4\nSee https://github.com/other/repo/issues/4",
+                    "state": "open",
+                }
+            ],
+        }
+        result = analyze_tracking(snapshot)
+        self.assertEqual(result["issues"][0]["linked_prs"], [])
+
+    def test_closing_keyword_links_are_not_verified_cross_references(self):
+        snapshot = {
+            "repository": "owner/repo",
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open"}],
+            "pull_requests": [{"number": 12, "title": "Change", "body": "Fixes #4", "state": "closed", "merged": True}],
+        }
+        result = analyze_tracking(snapshot)
+        linked = result["issues"][0]["linked_prs"][0]
+        self.assertEqual(linked["reference_source"], "text_reference")
+        self.assertFalse(linked["verified_cross_reference"])
+        self.assertIn(
+            "one or more pull request references are not GitHub-verified",
+            result["issues"][0]["closure_readiness"]["blockers"],
+        )
+
+    def test_same_repository_issue_url_is_recognized_but_unverified(self):
+        snapshot = {
+            "repository": "owner/repo",
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open"}],
+            "pull_requests": [
+                {
+                    "number": 12,
+                    "title": "Reference",
+                    "body": "See https://github.com/owner/repo/issues/4",
+                    "state": "open",
+                }
+            ],
+        }
+        result = analyze_tracking(snapshot)
+        linked = result["issues"][0]["linked_prs"][0]
+        self.assertEqual(linked["reference_source"], "text_reference")
+        self.assertFalse(linked["verified_cross_reference"])
+
+    def test_github_timeline_cross_reference_is_verified(self):
+        snapshot = {
+            "repository": "owner/repo",
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open", "linked_pr_numbers": [12]}],
+            "pull_requests": [
+                {"number": 12, "title": "Change", "body": "No closing keyword", "state": "closed", "merged": True}
+            ],
+        }
+        result = analyze_tracking(snapshot)
+        linked = result["issues"][0]["linked_prs"][0]
+        self.assertEqual(linked["reference_source"], "github_timeline")
+        self.assertTrue(linked["verified_cross_reference"])
+
     def test_activity_age_is_unknown_without_timezone_aware_snapshot_time(self):
         result = analyze_tracking(
             {

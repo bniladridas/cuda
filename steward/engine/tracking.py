@@ -6,6 +6,25 @@ from datetime import datetime, timezone
 from .contracts import Finding, Severity
 
 ISSUE_REF = re.compile(r"(?<![\w/])#(\d+)\b")
+CLOSING_REF = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+#(\d+)\b", re.IGNORECASE)
+ISSUE_URL_REF = re.compile(r"https://github\.com/([^/\s]+)/([^/\s]+)/issues/(\d+)\b", re.IGNORECASE)
+
+
+def _prose(text: str) -> str:
+    value = re.sub(r"```.*?```|~~~.*?~~~", " ", text or "", flags=re.DOTALL)
+    value = re.sub(r"`[^`]*`", " ", value)
+    return "\n".join(line for line in value.splitlines() if not line.lstrip().startswith(">"))
+
+
+def _closing_issue_numbers(text: str, repository: str = "") -> set[int]:
+    value = _prose(text)
+    numbers = {int(number) for number in CLOSING_REF.findall(value)}
+    if repository and "/" in repository:
+        owner, name = repository.split("/", 1)
+        for match in ISSUE_URL_REF.finditer(value):
+            if match.group(1).casefold() == owner.casefold() and match.group(2).casefold() == name.casefold():
+                numbers.add(int(match.group(3)))
+    return numbers
 
 
 def _numbers(text: str) -> set[int]:
@@ -50,6 +69,7 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
         raise ValueError("stale_after_days must be a positive integer")
 
     generated_at = _timestamp(snapshot.get("generated_at"))
+    repository = str(snapshot.get("repository") or "")
     pr_by_number = {int(pr["number"]): pr for pr in prs if isinstance(pr, dict) and "number" in pr}
     issue_by_number = {int(issue["number"]): issue for issue in issues if isinstance(issue, dict) and "number" in issue}
     findings: list[Finding] = []
@@ -63,9 +83,10 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
         references = set()
         for pr in prs:
             text = (pr.get("title") or "") + "\n" + (pr.get("body") or "")
-            if number in _numbers(text) or number in set(pr.get("linked_issue_numbers", [])):
+            if number in _closing_issue_numbers(text, repository):
                 references.add(int(pr["number"]))
-        references |= set(int(value) for value in issue.get("linked_pr_numbers", []))
+        verified_pr_numbers = set(int(value) for value in issue.get("linked_pr_numbers", []))
+        references |= verified_pr_numbers
         linked = []
         for pr_number in sorted(references):
             pr = pr_by_number.get(pr_number)
@@ -76,6 +97,10 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
                         "state": "unknown",
                         "merge_state": "unknown",
                         "reason": "PR not present in snapshot",
+                        "reference_source": (
+                            "github_timeline" if pr_number in verified_pr_numbers else "text_reference"
+                        ),
+                        "verified_cross_reference": pr_number in verified_pr_numbers,
                     }
                 )
                 continue
@@ -100,6 +125,8 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
                     "checks": pr.get("checks", []),
                     "review_decision": pr.get("review_decision") or "unknown",
                     "url": pr.get("url") or "",
+                    "reference_source": ("github_timeline" if pr_number in verified_pr_numbers else "text_reference"),
+                    "verified_cross_reference": pr_number in verified_pr_numbers,
                 }
             )
 
@@ -177,6 +204,8 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
             closure_blockers.append("dependency references are absent from the snapshot")
         if open_dependencies:
             closure_blockers.append("one or more dependencies remain open")
+        if any(not item.get("verified_cross_reference", False) for item in linked):
+            closure_blockers.append("one or more pull request references are not GitHub-verified")
         if any(item["merge_state"] != "merged" for item in linked):
             closure_blockers.append("one or more linked pull requests are not verified merged")
         closure_ready = state == "open" and not closure_blockers
