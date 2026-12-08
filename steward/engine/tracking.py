@@ -6,6 +6,25 @@ from datetime import datetime, timezone
 from .contracts import Finding, Severity
 
 ISSUE_REF = re.compile(r"(?<![\w/])#(\d+)\b")
+CLOSING_REF = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+#(\d+)\b", re.IGNORECASE)
+ISSUE_URL_REF = re.compile(r"https://github\.com/([^/\s]+)/([^/\s]+)/issues/(\d+)\b", re.IGNORECASE)
+
+
+def _prose(text: str) -> str:
+    value = re.sub(r"```.*?```|~~~.*?~~~", " ", text or "", flags=re.DOTALL)
+    value = re.sub(r"`[^`]*`", " ", value)
+    return "\n".join(line for line in value.splitlines() if not line.lstrip().startswith(">"))
+
+
+def _closing_issue_numbers(text: str, repository: str = "") -> set[int]:
+    value = _prose(text)
+    numbers = {int(number) for number in CLOSING_REF.findall(value)}
+    if repository and "/" in repository:
+        owner, name = repository.split("/", 1)
+        for match in ISSUE_URL_REF.finditer(value):
+            if match.group(1).casefold() == owner.casefold() and match.group(2).casefold() == name.casefold():
+                numbers.add(int(match.group(3)))
+    return numbers
 
 
 def _numbers(text: str) -> set[int]:
