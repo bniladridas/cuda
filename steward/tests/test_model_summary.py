@@ -105,6 +105,18 @@ class ModelSummaryTests(unittest.TestCase):
                 self.assertEqual(result["summary"], "ok")
                 self.assertTrue(response.closed)
 
+    def test_oversized_content_length_is_rejected_and_closed(self):
+        env = {
+            "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
+            "STEWARD_MODEL_NAME": "model",
+            "STEWARD_MODEL_API_KEY": "secret",
+        }
+        response = FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+        response.headers["Content-Length"] = str(MAX_PROVIDER_RESPONSE_BYTES + 1)
+        with self.assertRaisesRegex(ModelSummaryError, "exceeds"):
+            summarize_report({}, environ=env, opener=lambda request, timeout: response)
+        self.assertTrue(response.closed)
+
     def test_oversized_response_is_rejected_and_closed(self):
         env = {
             "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",

@@ -66,6 +66,16 @@ def summarize_report(report: dict, *, environ=None, opener=urlopen) -> dict:
     )
     try:
         with opener(request, timeout=20) as response:
+            headers = getattr(response, "headers", None)
+            content_length = headers.get("Content-Length") if headers is not None else None
+            if content_length is not None:
+                try:
+                    if int(content_length) > MAX_PROVIDER_RESPONSE_BYTES:
+                        raise ModelSummaryError(
+                            f"model provider response exceeds {MAX_PROVIDER_RESPONSE_BYTES} bytes"
+                        )
+                except ValueError:
+                    pass
             chunks = []
             total = 0
             while True:
