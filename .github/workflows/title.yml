@@ -33,7 +33,7 @@ jobs:
 
             const fs = require('fs');
             const policy = JSON.parse(
-              fs.readFileSync('.github/cuda-review.json', 'utf8')
+              fs.readFileSync('.github/review.json', 'utf8')
             );
             if (
               !policy.maintainers.includes(context.actor) ||
