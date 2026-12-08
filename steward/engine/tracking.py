@@ -125,7 +125,7 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
                     "checks": pr.get("checks", []),
                     "review_decision": pr.get("review_decision") or "unknown",
                     "url": pr.get("url") or "",
-                    "reference_source": ("github_timeline" if pr_number in verified_pr_numbers else "closing_keyword"),
+                    "reference_source": ("github_timeline" if pr_number in verified_pr_numbers else "text_reference"),
                     "verified_cross_reference": pr_number in verified_pr_numbers,
                 }
             )
