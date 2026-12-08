@@ -34,6 +34,7 @@ class StewardEndToEndTests(unittest.TestCase):
                 "prerelease": False,
             },
             "repos/example/cuda/issues?state=all&per_page=100": [[issue]],
+            "repos/example/cuda/issues/12/timeline?per_page=100": [],
             "repos/example/cuda/pulls?state=all&per_page=100": [[]],
             "repos/example/cuda/branches/main": {"commit": {"sha": head_sha}},
             f"repos/example/cuda/commits/{head_sha}/check-runs?per_page=100": {
