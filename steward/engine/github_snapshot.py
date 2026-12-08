@@ -147,10 +147,7 @@ def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
         basename = Path(relative).name.lower()
         eligible = (
             relative.lower().endswith(".md")
-            or (
-                relative.startswith(".github/")
-                and Path(relative).suffix.lower() in {".json", ".yml", ".yaml"}
-            )
+            or (relative.startswith(".github/") and Path(relative).suffix.lower() in {".json", ".yml", ".yaml"})
             or basename in {"action.yml", "action.yaml", "dockerfile"}
         )
         if not relative or not eligible:
@@ -244,9 +241,7 @@ def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
             total_bytes += len(content)
             value = json.loads(content.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            skipped.append(
-                {"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"}
-            )
+            skipped.append({"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"})
             continue
         if not isinstance(value, dict):
             skipped.append({"path": relative, "reason": "JSON value is not an object"})
