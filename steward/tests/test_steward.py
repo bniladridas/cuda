@@ -269,12 +269,30 @@ class StewardTests(unittest.TestCase):
         }
         result = analyze_tracking(snapshot)
         linked = result["issues"][0]["linked_prs"][0]
-        self.assertEqual(linked["reference_source"], "closing_keyword")
+        self.assertEqual(linked["reference_source"], "text_reference")
         self.assertFalse(linked["verified_cross_reference"])
         self.assertIn(
             "one or more pull request references are not GitHub-verified",
             result["issues"][0]["closure_readiness"]["blockers"],
         )
+
+    def test_same_repository_issue_url_is_recognized_but_unverified(self):
+        snapshot = {
+            "repository": "owner/repo",
+            "issues": [{"number": 4, "title": "Issue", "body": "", "state": "open"}],
+            "pull_requests": [
+                {
+                    "number": 12,
+                    "title": "Reference",
+                    "body": "See https://github.com/owner/repo/issues/4",
+                    "state": "open",
+                }
+            ],
+        }
+        result = analyze_tracking(snapshot)
+        linked = result["issues"][0]["linked_prs"][0]
+        self.assertEqual(linked["reference_source"], "text_reference")
+        self.assertFalse(linked["verified_cross_reference"])
 
     def test_github_timeline_cross_reference_is_verified(self):
         snapshot = {

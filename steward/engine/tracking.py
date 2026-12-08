@@ -98,7 +98,7 @@ def analyze_tracking(snapshot: dict, *, stale_after_days: int = 30) -> dict:
                         "merge_state": "unknown",
                         "reason": "PR not present in snapshot",
                         "reference_source": (
-                            "github_timeline" if pr_number in verified_pr_numbers else "closing_keyword"
+                            "github_timeline" if pr_number in verified_pr_numbers else "text_reference"
                         ),
                         "verified_cross_reference": pr_number in verified_pr_numbers,
                     }
