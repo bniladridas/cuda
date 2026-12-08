@@ -414,6 +414,29 @@ text
             self.assertEqual(loaded, {"a.md": "ab"})
             self.assertIn("aggregate byte limit", skipped[0]["reason"])
 
+    def test_snapshot_aggregate_limit_skips_before_opening_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cdef"})
+            original_open = Path.open
+            opened = []
+
+            def record_open(path, *args, **kwargs):
+                opened.append(path.name)
+                return original_open(path, *args, **kwargs)
+
+            skipped = []
+            with (
+                patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
+                patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
+                patch.object(Path, "open", autospec=True, side_effect=record_open),
+            ):
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(loaded, {"a.md": "ab"})
+            self.assertEqual(opened, ["a.md"])
+            self.assertEqual(skipped[0]["path"], "b.md")
+            self.assertIn("aggregate byte limit", skipped[0]["reason"])
+
     def test_invalid_utf8_files_are_reported_as_skipped(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"

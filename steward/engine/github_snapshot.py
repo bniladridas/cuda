@@ -177,11 +177,28 @@ def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
                     {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"}
                 )
                 continue
+            remaining_bytes = MAX_SNAPSHOT_TOTAL_BYTES - total_input_bytes
+            if metadata.st_size > remaining_bytes:
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"}
+                )
+                continue
+            if remaining_bytes <= 0:
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"}
+                )
+                continue
+            read_limit = min(MAX_SNAPSHOT_FILE_BYTES, remaining_bytes)
             with path.open("rb") as source_file:
-                content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
+                content = source_file.read(read_limit + 1)
             if len(content) > MAX_SNAPSHOT_FILE_BYTES:
                 skipped.append(
                     {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"}
+                )
+                continue
+            if len(content) > remaining_bytes:
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"}
                 )
                 continue
             if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
