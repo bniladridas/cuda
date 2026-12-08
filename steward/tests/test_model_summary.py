@@ -13,6 +13,7 @@ class FakeResponse:
         self.data = json.dumps(payload).encode("utf-8")
         self.closed = False
         self.offset = 0
+        self.headers = {}
 
     def __enter__(self):
         return self
@@ -24,7 +25,7 @@ class FakeResponse:
     def read(self, size=-1):
         if size < 0:
             size = len(self.data) - self.offset
-        chunk = self.data[self.offset:self.offset + size]
+        chunk = self.data[self.offset : self.offset + size]
         self.offset += len(chunk)
         return chunk
 
@@ -84,9 +85,28 @@ class ModelSummaryTests(unittest.TestCase):
         self.assertTrue(evidence["advisory_only"])
         self.assertIsNone(evidence["authorization_source"])
 
+    def test_missing_and_inaccurate_content_length_are_still_bounded(self):
+        env = {
+            "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
+            "STEWARD_MODEL_NAME": "model",
+            "STEWARD_MODEL_API_KEY": "secret",
+        }
+        for content_length in (None, "1"):
+            with self.subTest(content_length=content_length):
+                response = FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+                if content_length is not None:
+                    response.headers["Content-Length"] = content_length
+                result = summarize_report({}, environ=env, opener=lambda request, timeout: response)
+                self.assertEqual(result["summary"], "ok")
+                self.assertTrue(response.closed)
+
     def test_oversized_response_is_rejected_and_closed(self):
         from engine.model_summary import MAX_PROVIDER_RESPONSE_BYTES
-        env = {"STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions", "STEWARD_MODEL_NAME": "model", "STEWARD_MODEL_API_KEY": "secret"}
+        env = {
+            "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
+            "STEWARD_MODEL_NAME": "model",
+            "STEWARD_MODEL_API_KEY": "secret",
+        }
         class LargeResponse(FakeResponse):
             def __init__(self):
                 self.data = b"x" * (MAX_PROVIDER_RESPONSE_BYTES + 1)
