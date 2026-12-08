@@ -39,7 +39,7 @@ def main():
         raise ValueError("The pull request comparison contains no changed files")
     if sum(len(item.get("patch") or "") for item in files) > 120_000:
         raise ValueError("The diff exceeds the 120 KB model-input limit")
-    with open(".github/pr-scopes.json", encoding="utf-8") as file:
+    with open(".github/scopes.json", encoding="utf-8") as file:
         registry = json.load(file)
     result = generate_metadata(compare, registry["scopes"], head, base, api_key, model)
     body = render_body(
