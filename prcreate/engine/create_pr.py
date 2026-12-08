@@ -217,7 +217,7 @@ def main():
     if diff_size > 120_000:
         raise ValueError("The diff exceeds the 120 KB model-input limit")
 
-    with open(".github/pr-scopes.json", encoding="utf-8") as file:
+    with open(".github/scopes.json", encoding="utf-8") as file:
         registry = json.load(file)
     result = generate_metadata(
         compare,
