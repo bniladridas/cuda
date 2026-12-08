@@ -35,7 +35,7 @@ jobs:
           script: |
             const fs = require("fs");
             const policy = JSON.parse(
-              fs.readFileSync(".github/codex-review.json", "utf8")
+              fs.readFileSync(".github/codex.json", "utf8")
             );
             const pr = context.payload.pull_request;
             const label = "codex:review";
