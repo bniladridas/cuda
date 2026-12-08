@@ -354,9 +354,11 @@ text
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             self.create_tracked_markdown_files(root, {"a.md": "a", "b.md": "b", "c.md": "c"})
+            skipped = []
             with patch.object(github_snapshot, "MAX_SNAPSHOT_FILES", 2):
-                with self.assertRaisesRegex(SnapshotError, "file-count limit"):
-                    load_repository_files(root)
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(len(loaded), 2)
+            self.assertEqual(skipped[0]["path"], "c.md")
 
     def test_snapshot_per_file_limit_accepts_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -370,8 +372,9 @@ text
             root = Path(temporary) / "repo"
             content = "a" * (github_snapshot.MAX_SNAPSHOT_FILE_BYTES + 1)
             self.create_tracked_markdown_files(root, {"oversized.md": content})
-            with self.assertRaisesRegex(SnapshotError, "per-file byte limit"):
-                load_repository_files(root)
+            skipped = []
+            self.assertEqual(load_repository_files(root, skipped_files=skipped), {})
+            self.assertIn("per-file byte limit", skipped[0]["reason"])
 
     def test_snapshot_aggregate_byte_limit_accepts_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -387,12 +390,14 @@ text
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             self.create_tracked_markdown_files(root, {"a.md": "ab", "b.md": "cdef"})
+            skipped = []
             with (
                 patch.object(github_snapshot, "MAX_SNAPSHOT_FILE_BYTES", 10),
                 patch.object(github_snapshot, "MAX_SNAPSHOT_TOTAL_BYTES", 5),
             ):
-                with self.assertRaisesRegex(SnapshotError, "aggregate-byte limit"):
-                    load_repository_files(root)
+                loaded = load_repository_files(root, skipped_files=skipped)
+            self.assertEqual(loaded, {"a.md": "ab"})
+            self.assertIn("aggregate byte limit", skipped[0]["reason"])
 
     def test_invalid_utf8_files_are_reported_as_skipped(self):
         with tempfile.TemporaryDirectory() as temporary:

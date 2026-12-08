@@ -27,6 +27,7 @@ class CoordinatorContractTests(unittest.TestCase):
                 "validation",
                 "repository_health",
                 "benchmark_integrity",
+                "benchmark_ingestion",
                 "release_readiness",
                 "integrations",
                 "model_integration",
