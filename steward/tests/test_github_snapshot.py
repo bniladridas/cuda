@@ -126,6 +126,21 @@ text
             self.assertEqual(load_benchmark_results(root, skipped_files=skipped), [])
             self.assertIn("invalid or unreadable JSON", skipped[0]["reason"])
 
+    def test_benchmark_result_accepts_exact_byte_limits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            results = root / "benchmarks" / "results"
+            results.mkdir(parents=True)
+            (results / "exact.json").write_text("{}", encoding="utf-8")
+            skipped = []
+            with (
+                patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_FILE_BYTES", 2),
+                patch.object(github_snapshot, "MAX_BENCHMARK_RESULT_TOTAL_BYTES", 2),
+            ):
+                loaded = load_benchmark_results(root, skipped_files=skipped)
+            self.assertEqual(loaded, [{}])
+            self.assertEqual(skipped, [])
+
     def test_benchmark_result_limits_are_reported(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

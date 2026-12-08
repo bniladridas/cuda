@@ -238,6 +238,11 @@ def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
                     {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"}
                 )
                 continue
+            if total_bytes + len(content) > MAX_BENCHMARK_RESULT_TOTAL_BYTES:
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_BENCHMARK_RESULT_TOTAL_BYTES})"}
+                )
+                continue
             total_bytes += len(content)
             value = json.loads(content.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
