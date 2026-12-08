@@ -50,14 +50,14 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
     def test_policy_check_names_match_trusted_assessment_jobs(self):
         confidence = (ROOT / ".github/workflows/confidence.yml").read_text()
         scope = (ROOT / ".github/workflows/scopeguard.yml").read_text()
-        self.assertIn("name: confidence-evidence", confidence)
-        self.assertIn("name: scopeguard-check", scope)
+        self.assertIn("name: PR Confidence", confidence)
+        self.assertIn("name: PR Scope Guard", scope)
 
     def test_policy_requires_successful_checks_and_squash_only(self):
         self.assertEqual(self.config["merge_method"], "squash")
         self.assertEqual(
             set(self.config["required_check_runs"]),
-            {"cpu", "python", "confidence-evidence", "scopeguard-check"},
+            {"cpu", "python", "PR Confidence", "PR Scope Guard"},
         )
         self.assertNotIn("analyze (c-cpp)", self.config["required_check_runs"])
         self.assertNotIn("CodeQL", self.config["required_check_runs"])
