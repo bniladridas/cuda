@@ -13,6 +13,10 @@ class ModelSummaryError(RuntimeError):
     pass
 
 
+MAX_PROVIDER_RESPONSE_BYTES = 1000000
+PROVIDER_READ_CHUNK_BYTES = 16384
+
+
 def configured_provider(environ=None):
     environ = environ or os.environ
     endpoint = environ.get("STEWARD_MODEL_ENDPOINT", "").strip()
@@ -62,7 +66,25 @@ def summarize_report(report: dict, *, environ=None, opener=urlopen) -> dict:
     )
     try:
         with opener(request, timeout=20) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            headers = getattr(response, "headers", None)
+            content_length = headers.get("Content-Length") if headers is not None else None
+            if content_length is not None:
+                try:
+                    if int(content_length) > MAX_PROVIDER_RESPONSE_BYTES:
+                        raise ModelSummaryError(f"model provider response exceeds {MAX_PROVIDER_RESPONSE_BYTES} bytes")
+                except ValueError:
+                    pass
+            chunks = []
+            total = 0
+            while True:
+                chunk = response.read(min(PROVIDER_READ_CHUNK_BYTES, MAX_PROVIDER_RESPONSE_BYTES + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_PROVIDER_RESPONSE_BYTES:
+                    raise ModelSummaryError(f"model provider response exceeds {MAX_PROVIDER_RESPONSE_BYTES} bytes")
+                chunks.append(chunk)
+            data = json.loads(b"".join(chunks).decode("utf-8"))
     except (OSError, ValueError, URLError) as exc:
         raise ModelSummaryError(f"model summary request failed: {exc}") from exc
     if not isinstance(data, dict):
