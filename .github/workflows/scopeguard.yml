@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   scope-guard:
-    name: scopeguard-check
+    name: PR Scope Guard
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
