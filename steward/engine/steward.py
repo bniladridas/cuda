@@ -84,6 +84,12 @@ def build_report(snapshot: dict, *, include_model_summary: bool = False) -> dict
         files=snapshot.get("files", {}),
         version_evidence=snapshot.get("version_evidence"),
     )
+    if not benchmark_ingestion.get("complete", True):
+        readiness = report.modules["release_readiness"]
+        readiness["ready"] = False
+        readiness["state"] = "not_ready"
+        readiness["required_evidence"]["benchmark_integrity"] = {"state": "failure", "reason": "benchmark result ingestion was incomplete"}
+        readiness["blockers"].append({"kind": "benchmark_integrity", "state": "failure", "reason": "benchmark result ingestion was incomplete"})
     report.modules["integrations"] = integration_status(snapshot)
     report.modules["integrations"]["integrations"].update(
         {

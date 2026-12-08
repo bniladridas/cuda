@@ -17,6 +17,9 @@ CRITERIA = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)(?:\[[ xX]\]\s*)?(.+?)\s*$")
 MAX_SNAPSHOT_FILE_BYTES = 1_000_000
 MAX_SNAPSHOT_TOTAL_BYTES = 10_000_000
 MAX_SNAPSHOT_FILES = 500
+MAX_BENCHMARK_RESULT_FILE_BYTES = 1000000
+MAX_BENCHMARK_RESULT_TOTAL_BYTES = 10000000
+MAX_BENCHMARK_RESULT_FILES = 200
 
 
 class SnapshotError(RuntimeError):
@@ -119,18 +122,11 @@ def pull_request_review_decision(repository: str, pr_number: int, *, runner=subp
     return decision.lower() if decision in {"APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"} else "unknown"
 
 
-def load_repository_files(root: Path) -> dict[str, str]:
+def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
+    """Load eligible tracked files and record omitted files as incomplete evidence."""
+    skipped = skipped_files if skipped_files is not None else []
     try:
-        tracked = (
-            subprocess.run(
-                ["git", "-C", str(root), "ls-files", "-z"],
-                capture_output=True,
-                text=False,
-                check=True,
-            )
-            .stdout.decode("utf-8")
-            .split("\0")
-        )
+        tracked = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=False, check=True).stdout.decode("utf-8").split("\0")
     except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
         raise SnapshotError(f"cannot list tracked repository files: {exc}") from exc
     repository_root = root.resolve()
@@ -139,18 +135,13 @@ def load_repository_files(root: Path) -> dict[str, str]:
     total_input_bytes = 0
     for relative in tracked:
         basename = Path(relative).name.lower()
-        is_guidance = relative.lower().endswith(".md")
-        is_github_config = relative.startswith(".github/") and Path(relative).suffix.lower() in {
-            ".json",
-            ".yml",
-            ".yaml",
-        }
-        is_local_action_metadata = basename in {"action.yml", "action.yaml", "dockerfile"}
-        if not relative or not (is_guidance or is_github_config or is_local_action_metadata):
+        eligible = relative.lower().endswith(".md") or (relative.startswith(".github/") and Path(relative).suffix.lower() in {".json", ".yml", ".yaml"}) or basename in {"action.yml", "action.yaml", "dockerfile"}
+        if not relative or not eligible:
             continue
         eligible_file_count += 1
         if eligible_file_count > MAX_SNAPSHOT_FILES:
-            raise SnapshotError(f"snapshot file-count limit exceeded: more than {MAX_SNAPSHOT_FILES} eligible files")
+            skipped.append({"path": relative, "reason": "snapshot file-count limit exceeded"})
+            continue
         path = root / relative
         try:
             current = root
@@ -165,43 +156,70 @@ def load_repository_files(root: Path) -> dict[str, str]:
                 raise SnapshotError(f"tracked path resolves outside the repository: {relative}") from exc
             metadata = path.lstat()
             if not stat.S_ISREG(metadata.st_mode):
-                raise SnapshotError(f"tracked path is not a regular file: {relative}")
+                skipped.append({"path": relative, "reason": "not a regular file"})
+                continue
             if metadata.st_size > MAX_SNAPSHOT_FILE_BYTES:
-                raise SnapshotError(
-                    f"snapshot per-file byte limit exceeded for {relative}: more than {MAX_SNAPSHOT_FILE_BYTES} bytes"
-                )
+                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"})
+                continue
             with path.open("rb") as source_file:
                 content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
             if len(content) > MAX_SNAPSHOT_FILE_BYTES:
-                raise SnapshotError(
-                    f"snapshot per-file byte limit exceeded for {relative}: more than {MAX_SNAPSHOT_FILE_BYTES} bytes"
-                )
+                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"})
+                continue
+            if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
+                skipped.append({"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"})
+                continue
+            try:
+                decoded = content.decode("utf-8")
+            except UnicodeError:
+                skipped.append({"path": relative, "reason": "invalid UTF-8"})
+                continue
             total_input_bytes += len(content)
-            if total_input_bytes > MAX_SNAPSHOT_TOTAL_BYTES:
-                raise SnapshotError(
-                    f"snapshot aggregate-byte limit exceeded: more than {MAX_SNAPSHOT_TOTAL_BYTES} bytes"
-                )
-            result[relative] = content.decode("utf-8")
+            result[relative] = decoded
         except SnapshotError:
             raise
-        except (OSError, UnicodeError):
-            continue
+        except FileNotFoundError:
+            skipped.append({"path": relative, "reason": "missing"})
+        except OSError as exc:
+            skipped.append({"path": relative, "reason": f"unreadable: {exc.__class__.__name__}"})
     return result
 
 
-def load_benchmark_results(root: Path) -> list[dict]:
-    """Load recorded benchmark JSON without treating missing GPU data as success."""
+def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
+    """Load bounded benchmark JSON and record malformed or omitted artifacts."""
+    skipped = skipped_files if skipped_files is not None else []
     directory = root / "benchmarks" / "results"
     if not directory.exists():
         return []
+    paths = sorted(directory.glob("*.json"))
     results = []
-    for path in sorted(directory.glob("*.json")):
+    total_bytes = 0
+    for index, path in enumerate(paths):
+        relative = str(path.relative_to(root))
+        if index >= MAX_BENCHMARK_RESULT_FILES:
+            skipped.append({"path": relative, "reason": "benchmark file-count limit exceeded"})
+            continue
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
+            size = path.stat().st_size
+            if size > MAX_BENCHMARK_RESULT_FILE_BYTES:
+                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"})
+                continue
+            if total_bytes + size > MAX_BENCHMARK_RESULT_TOTAL_BYTES:
+                skipped.append({"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_BENCHMARK_RESULT_TOTAL_BYTES})"})
+                continue
+            with path.open("rb") as source_file:
+                content = source_file.read(MAX_BENCHMARK_RESULT_FILE_BYTES + 1)
+            if len(content) > MAX_BENCHMARK_RESULT_FILE_BYTES:
+                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"})
+                continue
+            value = json.loads(content.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            raise SnapshotError(f"cannot read benchmark result {path}: {exc}") from exc
+            skipped.append({"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"})
+            continue
         if not isinstance(value, dict):
-            raise SnapshotError(f"benchmark result {path} must contain a JSON object")
+            skipped.append({"path": relative, "reason": "JSON value is not an object"})
+            continue
+        total_bytes += len(content)
         results.append(value)
     return results
 
@@ -588,9 +606,15 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
                 repository, number, head_sha, "scopeguard.yml", "scopeguard-evidence", runner=runner
             ),
         }
+    file_skips = []
+    benchmark_skips = []
+    files = load_repository_files(root, skipped_files=file_skips)
+    benchmark_results = load_benchmark_results(root, skipped_files=benchmark_skips)
     return {
         "repository": repository,
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "file_ingestion": {"complete": not file_skips, "skipped": file_skips},
+        "benchmark_ingestion": {"complete": not benchmark_skips, "skipped": benchmark_skips},
         "head_sha": observed_sha,
         "integration_evidence": integration_evidence,
         "pull_request_integrations": pull_request_integrations,
@@ -598,8 +622,8 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
         "pull_requests": pull_requests,
         "validations": validations,
         "version_evidence": load_version_evidence(repository, root, runner=runner),
-        "benchmark_results": load_benchmark_results(root),
-        "files": load_repository_files(root),
+        "benchmark_results": benchmark_results,
+        "files": files,
     }
 
 
