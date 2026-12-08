@@ -512,7 +512,11 @@ def build_snapshot(repository: str, root: Path, *, runner=subprocess.run) -> dic
         verified_prs = set()
         for event in timeline if isinstance(timeline, list) else []:
             source_issue = (event.get("source") or {}).get("issue") or {}
-            if event.get("event") == "cross-referenced" and source_issue.get("pull_request") and type(source_issue.get("number")) is int:
+            if (
+                event.get("event") == "cross-referenced"
+                and source_issue.get("pull_request")
+                and type(source_issue.get("number")) is int
+            ):
                 verified_prs.add(source_issue["number"])
         issues[-1]["linked_pr_numbers"] = sorted(verified_prs)
 
