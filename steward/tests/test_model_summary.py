@@ -4,13 +4,18 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine.model_summary import ModelSummaryError, configured_provider, summarize_report
+from engine.model_summary import (
+    MAX_PROVIDER_RESPONSE_BYTES,
+    ModelSummaryError,
+    configured_provider,
+    summarize_report,
+)
 
 
 class FakeResponse:
     def __init__(self, payload):
         self.payload = payload
-        self.data = json.dumps(payload).encode("utf-8")
+        self.data = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
         self.closed = False
         self.offset = 0
         self.headers = {}
@@ -101,21 +106,12 @@ class ModelSummaryTests(unittest.TestCase):
                 self.assertTrue(response.closed)
 
     def test_oversized_response_is_rejected_and_closed(self):
-        from engine.model_summary import MAX_PROVIDER_RESPONSE_BYTES
         env = {
             "STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions",
             "STEWARD_MODEL_NAME": "model",
             "STEWARD_MODEL_API_KEY": "secret",
         }
-        class LargeResponse(FakeResponse):
-            def __init__(self):
-                self.data = b"x" * (MAX_PROVIDER_RESPONSE_BYTES + 1)
-                self.offset = 0
-                self.closed = False
-            def __exit__(self, *args):
-                self.closed = True
-                return False
-        response = LargeResponse()
+        response = FakeResponse(b"x" * (MAX_PROVIDER_RESPONSE_BYTES + 1))
         with self.assertRaisesRegex(ModelSummaryError, "exceeds"):
             summarize_report({}, environ=env, opener=lambda request, timeout: response)
         self.assertTrue(response.closed)
