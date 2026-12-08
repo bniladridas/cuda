@@ -126,16 +126,33 @@ def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
     """Load eligible tracked files and record omitted files as incomplete evidence."""
     skipped = skipped_files if skipped_files is not None else []
     try:
-        tracked = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=False, check=True).stdout.decode("utf-8").split("\0")
+        tracked = (
+            subprocess.run(
+                ["git", "-C", str(root), "ls-files", "-z"],
+                capture_output=True,
+                text=False,
+                check=True,
+            )
+            .stdout.decode("utf-8")
+            .split("\0")
+        )
     except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
         raise SnapshotError(f"cannot list tracked repository files: {exc}") from exc
+
     repository_root = root.resolve()
     result = {}
     eligible_file_count = 0
     total_input_bytes = 0
     for relative in tracked:
         basename = Path(relative).name.lower()
-        eligible = relative.lower().endswith(".md") or (relative.startswith(".github/") and Path(relative).suffix.lower() in {".json", ".yml", ".yaml"}) or basename in {"action.yml", "action.yaml", "dockerfile"}
+        eligible = (
+            relative.lower().endswith(".md")
+            or (
+                relative.startswith(".github/")
+                and Path(relative).suffix.lower() in {".json", ".yml", ".yaml"}
+            )
+            or basename in {"action.yml", "action.yaml", "dockerfile"}
+        )
         if not relative or not eligible:
             continue
         eligible_file_count += 1
@@ -159,15 +176,21 @@ def load_repository_files(root: Path, *, skipped_files=None) -> dict[str, str]:
                 skipped.append({"path": relative, "reason": "not a regular file"})
                 continue
             if metadata.st_size > MAX_SNAPSHOT_FILE_BYTES:
-                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"}
+                )
                 continue
             with path.open("rb") as source_file:
                 content = source_file.read(MAX_SNAPSHOT_FILE_BYTES + 1)
             if len(content) > MAX_SNAPSHOT_FILE_BYTES:
-                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_SNAPSHOT_FILE_BYTES})"}
+                )
                 continue
             if total_input_bytes + len(content) > MAX_SNAPSHOT_TOTAL_BYTES:
-                skipped.append({"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_SNAPSHOT_TOTAL_BYTES})"}
+                )
                 continue
             total_input_bytes += len(content)
             try:
@@ -202,20 +225,28 @@ def load_benchmark_results(root: Path, *, skipped_files=None) -> list[dict]:
         try:
             size = path.stat().st_size
             if size > MAX_BENCHMARK_RESULT_FILE_BYTES:
-                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"}
+                )
                 continue
             if total_bytes + size > MAX_BENCHMARK_RESULT_TOTAL_BYTES:
-                skipped.append({"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_BENCHMARK_RESULT_TOTAL_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"aggregate byte limit exceeded ({MAX_BENCHMARK_RESULT_TOTAL_BYTES})"}
+                )
                 continue
             with path.open("rb") as source_file:
                 content = source_file.read(MAX_BENCHMARK_RESULT_FILE_BYTES + 1)
             if len(content) > MAX_BENCHMARK_RESULT_FILE_BYTES:
-                skipped.append({"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"})
+                skipped.append(
+                    {"path": relative, "reason": f"per-file byte limit exceeded ({MAX_BENCHMARK_RESULT_FILE_BYTES})"}
+                )
                 continue
             total_bytes += len(content)
             value = json.loads(content.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            skipped.append({"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"})
+            skipped.append(
+                {"path": relative, "reason": f"invalid or unreadable JSON: {exc.__class__.__name__}"}
+            )
             continue
         if not isinstance(value, dict):
             skipped.append({"path": relative, "reason": "JSON value is not an object"})
