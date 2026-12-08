@@ -30,9 +30,10 @@ checks block the merge. Required commit-status contexts can be listed separately
 The combined commit status must always be successful, including when its status
 list is empty. Optional checks may be skipped when their policy permits it.
 
-The current policy requires `cpu`, `python`, `confidence-evidence`, and
-`scopeguard-check`. Update this trusted list when repository CI policy changes. GitHub's merge API remains authoritative for
-branch protection, required reviews, required status checks, and repository
+The current policy requires `cpu`, `python`, `PR Confidence`, and
+`PR Scope Guard`. These names are retained for compatibility with the existing
+branch-protection rules. Update this trusted list when repository CI policy changes.
+GitHub's merge API remains authoritative for required reviews and repository
 rulesets. The workflow does not claim to replace those controls. If GitHub
 rejects the squash merge, the workflow does not fall back to another method.
 
@@ -59,7 +60,7 @@ Use a disposable same-repository PR:
 
 1. Confirm required CI is green. No GitHub review approval is required.
 2. Apply `squash:approved` as an authorized maintainer.
-3. Confirm the PR is squashd, the label is removed, and the bot comment
+3. Confirm the PR is squash-merged, the label is removed, and the bot comment
    records the approver and merge SHA.
 4. Repeat with a draft, fork, stale head, outstanding change request, failing
    check, missing approval label, and unauthorized label actor. Each must remain unmerged.
