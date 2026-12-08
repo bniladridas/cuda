@@ -10,15 +10,23 @@ from engine.model_summary import ModelSummaryError, configured_provider, summari
 class FakeResponse:
     def __init__(self, payload):
         self.payload = payload
+        self.data = json.dumps(payload).encode("utf-8")
+        self.closed = False
+        self.offset = 0
 
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
+        self.closed = True
         return False
 
-    def read(self):
-        return json.dumps(self.payload).encode("utf-8")
+    def read(self, size=-1):
+        if size < 0:
+            size = len(self.data) - self.offset
+        chunk = self.data[self.offset:self.offset + size]
+        self.offset += len(chunk)
+        return chunk
 
 
 class ModelSummaryTests(unittest.TestCase):
@@ -75,6 +83,22 @@ class ModelSummaryTests(unittest.TestCase):
         self.assertEqual(len(evidence["output_sha256"]), 64)
         self.assertTrue(evidence["advisory_only"])
         self.assertIsNone(evidence["authorization_source"])
+
+    def test_oversized_response_is_rejected_and_closed(self):
+        from engine.model_summary import MAX_PROVIDER_RESPONSE_BYTES
+        env = {"STEWARD_MODEL_ENDPOINT": "https://example.invalid/v1/chat/completions", "STEWARD_MODEL_NAME": "model", "STEWARD_MODEL_API_KEY": "secret"}
+        class LargeResponse(FakeResponse):
+            def __init__(self):
+                self.data = b"x" * (MAX_PROVIDER_RESPONSE_BYTES + 1)
+                self.offset = 0
+                self.closed = False
+            def __exit__(self, *args):
+                self.closed = True
+                return False
+        response = LargeResponse()
+        with self.assertRaisesRegex(ModelSummaryError, "exceeds"):
+            summarize_report({}, environ=env, opener=lambda request, timeout: response)
+        self.assertTrue(response.closed)
 
 
 if __name__ == "__main__":
