@@ -115,13 +115,12 @@ void check_rowwise_launch_geometry() {
               "null row-wise grid output accepted");
 }
 
-
 void check_reduce_launch_geometry() {
-  using cuda_kernels::detail::ReduceLaunchGeometry;
+  using cuda_kernels::kReduceMaxBlocks;
   using cuda_kernels::detail::kReduceBlockSize;
   using cuda_kernels::detail::make_reduce_chunk_bounds;
   using cuda_kernels::detail::make_reduce_launch_geometry;
-  using cuda_kernels::kReduceMaxBlocks;
+  using cuda_kernels::detail::ReduceLaunchGeometry;
 
   ReduceLaunchGeometry geometry{};
   host::check(make_reduce_launch_geometry(0, &geometry) && geometry.blocks == 0 &&
@@ -137,8 +136,7 @@ void check_reduce_launch_geometry() {
                   geometry.blocks == 1 && geometry.chunk == kReduceBlockSize,
               kTest, "block-sized reduction geometry");
   host::check(make_reduce_launch_geometry(kReduceBlockSize + 1, &geometry) &&
-                  geometry.blocks == 2 && geometry.chunk ==
-                      kReduceBlockSize / 2 + 1,
+                  geometry.blocks == 2 && geometry.chunk == kReduceBlockSize / 2 + 1,
               kTest, "non-divisible block boundary geometry");
 
   constexpr std::size_t kCapElements = kReduceMaxBlocks * kReduceBlockSize;
@@ -160,8 +158,8 @@ void check_reduce_launch_geometry() {
   for (std::size_t block = 0; block < geometry.blocks; ++block) {
     std::size_t start = 0;
     std::size_t end = 0;
-    host::check(make_reduce_chunk_bounds(kSizeMax, geometry, block, &start, &end),
-                kTest, "SIZE_MAX chunk bounds rejected");
+    host::check(make_reduce_chunk_bounds(kSizeMax, geometry, block, &start, &end), kTest,
+                "SIZE_MAX chunk bounds rejected");
     host::check(start == previous_end && end > start && end <= kSizeMax, kTest,
                 "SIZE_MAX chunk bounds overflowed or left a gap");
     previous_end = end;
@@ -173,11 +171,11 @@ void check_reduce_launch_geometry() {
   std::size_t end = 0;
   host::check(!make_reduce_chunk_bounds(0, geometry, 0, &start, &end), kTest,
               "zero-length input produced a chunk");
-  host::check(!make_reduce_chunk_bounds(kSizeMax, geometry, geometry.blocks,
-                                        &start, &end),
-              kTest, "out-of-range block index accepted");
-  host::check(!make_reduce_chunk_bounds(kSizeMax, geometry, 0, nullptr, &end),
-              kTest, "null chunk start accepted");
+  host::check(
+      !make_reduce_chunk_bounds(kSizeMax, geometry, geometry.blocks, &start, &end), kTest,
+      "out-of-range block index accepted");
+  host::check(!make_reduce_chunk_bounds(kSizeMax, geometry, 0, nullptr, &end), kTest,
+              "null chunk start accepted");
 }
 
 void check_sum_reference() {

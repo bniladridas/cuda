@@ -20,15 +20,15 @@ struct ReduceLaunchGeometry {
   std::size_t chunk;
 };
 
-CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr std::size_t reduce_ceil_div(
-    std::size_t value, std::size_t divisor) noexcept {
+CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr std::size_t
+reduce_ceil_div(std::size_t value, std::size_t divisor) noexcept {
   return value / divisor + (value % divisor != 0);
 }
 
 // Produces a non-zero, capped launch for every non-zero input. Division and
 // remainder avoid the overflow in (value + divisor - 1) / divisor.
-CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool make_reduce_launch_geometry(
-    std::size_t n, ReduceLaunchGeometry* geometry) noexcept {
+CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool
+make_reduce_launch_geometry(std::size_t n, ReduceLaunchGeometry* geometry) noexcept {
   if (geometry == nullptr) {
     return false;
   }
@@ -57,11 +57,12 @@ CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool make_reduce_launch_geometry(
 
 // Compute [start, end) without forming start + chunk until it is bounded by
 // n - start. The same helper is used by host boundary tests and the CUDA kernel.
-CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool make_reduce_chunk_bounds(
-    std::size_t n, ReduceLaunchGeometry geometry, std::size_t block_index,
-    std::size_t* start, std::size_t* end) noexcept {
-  if (start == nullptr || end == nullptr || geometry.blocks == 0 ||
-      geometry.chunk == 0 || block_index >= geometry.blocks) {
+CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool
+make_reduce_chunk_bounds(std::size_t n, ReduceLaunchGeometry geometry,
+                         std::size_t block_index, std::size_t* start,
+                         std::size_t* end) noexcept {
+  if (start == nullptr || end == nullptr || geometry.blocks == 0 || geometry.chunk == 0 ||
+      block_index >= geometry.blocks) {
     return false;
   }
 
@@ -76,8 +77,7 @@ CUDA_KERNELS_REDUCE_HOST_DEVICE constexpr bool make_reduce_chunk_bounds(
   }
 
   const std::size_t remaining = n - block_start;
-  const std::size_t count =
-      geometry.chunk < remaining ? geometry.chunk : remaining;
+  const std::size_t count = geometry.chunk < remaining ? geometry.chunk : remaining;
   *start = block_start;
   *end = block_start + count;
   return true;

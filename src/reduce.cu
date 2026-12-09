@@ -47,7 +47,8 @@ __device__ __forceinline__ T block_reduce(T val, T* warp_sums) {
 // Pass 1: each block reduces one contiguous chunk into partials[blockIdx.x].
 template <typename T>
 __global__ void reduce_partial_kernel(const T* __restrict__ x, T* __restrict__ partials,
-                                      std::size_t n, detail::ReduceLaunchGeometry geometry) {
+                                      std::size_t n,
+                                      detail::ReduceLaunchGeometry geometry) {
   __shared__ T warp_sums[kWarpsPerBlock];
 
   std::size_t start = 0;
@@ -109,7 +110,8 @@ void launch_reduce_typed(const T* x, T* out, T* scratch, std::size_t n, void* st
       <<<static_cast<int>(geometry.blocks), kBlockSize, 0, s>>>(x, scratch, n, geometry);
   CUDA_CHECK_LAST_ERROR();
 
-  reduce_final_kernel<T><<<1, kBlockSize, 0, s>>>(scratch, out, static_cast<int>(geometry.blocks));
+  reduce_final_kernel<T>
+      <<<1, kBlockSize, 0, s>>>(scratch, out, static_cast<int>(geometry.blocks));
   CUDA_CHECK_LAST_ERROR();
 }
 
