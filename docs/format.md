@@ -6,7 +6,7 @@ code-repair system. Ordinary CI formatter checks remain authoritative.
 
 ## Supported formatters
 
-- C++ and CUDA: pinned clang-format 22.1.8, using trusted default-branch
+- C++ and CUDA: pinned clang-format 23.1.5, using trusted default-branch
   `.clang-format` configuration.
 - Python: pinned Ruff 0.17.5, using trusted default-branch `pyproject.toml`.
 

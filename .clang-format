@@ -1,6 +1,6 @@
 ---
 # Pinned formatter for the C++ and CUDA sources. CI installs
-# clang-format==22.1.8; regenerate the baseline with that exact version.
+# clang-format==23.1.5; regenerate the baseline with that exact version.
 Language: Cpp
 BasedOnStyle: LLVM
 Standard: c++17

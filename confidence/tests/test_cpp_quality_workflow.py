@@ -39,7 +39,7 @@ class CppQualityWorkflowTests(unittest.TestCase):
 
     def test_installs_pinned_tools(self):
         script = self.step(self.load_workflow(), "Install C++ quality tools")["run"]
-        self.assertIn("clang-format==22.1.8", script)
+        self.assertIn("clang-format==23.1.5", script)
         self.assertIn("clang-tidy==22.1.8", script)
 
     def test_formatting_covers_cpp_and_cuda_files(self):

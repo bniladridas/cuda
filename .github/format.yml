@@ -1,5 +1,5 @@
 version: 1
-formatter_version: "22.1.8"
+formatter_version: "23.1.5"
 python_formatter_version: "0.17.5"
 approval_label: "format-fix:approved"
 maintainers:

@@ -35,7 +35,7 @@ class SuggestionWorkflowPolicyTests(unittest.TestCase):
         steps = workflow["jobs"]["suggest"]["steps"]
         install = next(step for step in steps if "clang-format==" in step.get("run", ""))
         run = next(step for step in steps if "format_suggestions.py" in step.get("run", ""))
-        self.assertIn("clang-format==22.1.8", install["run"])
+        self.assertIn("clang-format==23.1.5", install["run"])
         self.assertIn("ruff==0.17.5", install["run"])
         self.assertIn("GH_TOKEN", run["env"])
         self.assertIn("PR_NUMBER", run["env"])

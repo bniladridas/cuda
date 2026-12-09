@@ -20,7 +20,7 @@ BASE = "b" * 40
 def config():
     return {
         "version": 1,
-        "formatter_version": "22.1.8",
+        "formatter_version": "23.1.5",
         "python_formatter_version": "0.17.5",
         "approval_label": "format-fix:approved",
         "maintainers": {"maintainer"},
@@ -238,8 +238,8 @@ class ReportTests(unittest.TestCase):
         value = pr()
         value["head"]["repo"]["full_name"] = "contributor/repo"
         report = {
-            "formatter_version": "22.1.8",
-            "formatter_versions": {"clang-format": "22.1.8", "ruff": "0.17.5"},
+            "formatter_version": "23.1.5",
+            "formatter_versions": {"clang-format": "23.1.5", "ruff": "0.17.5"},
             "files_checked": [],
             "files_skipped": [],
             "violations": [],

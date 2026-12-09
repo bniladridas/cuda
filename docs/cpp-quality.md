@@ -23,7 +23,7 @@ is tied to the Ubuntu release and its patch level can move with the
 `ubuntu-latest` image, which would make formatting results depend on the runner
 date.
 
-`clang-format==22.1.8` and `clang-tidy==22.1.8` are published as Linux x86_64
+`clang-format==23.1.5` and `clang-tidy==22.1.8` are published as Linux x86_64
 and macOS arm64 wheels. The wheel tags include `manylinux_2_27_x86_64` and
 `manylinux_2_28_x86_64`, and `macosx_11_0_arm64`. The workflow pins both
 versions, and `confidence/tests/test_cpp_quality_workflow.py` asserts the
@@ -34,7 +34,7 @@ To install the same tools locally in a virtual environment:
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python3 -m pip install clang-format==22.1.8 clang-tidy==22.1.8
+python3 -m pip install clang-format==23.1.5 clang-tidy==22.1.8
 ```
 
 ## Formatting
