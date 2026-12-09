@@ -11,6 +11,7 @@
 #include "cuda_kernels/gemm.cuh"
 #include "gemm_launch_config.h"
 #include "rowwise_launch_config.h"
+#include "reduce_launch_config.h"
 #include "cuda_kernels/layernorm.cuh"
 #include "cuda_kernels/reduce.cuh"
 #include "cuda_kernels/vecadd.cuh"
@@ -114,6 +115,71 @@ void check_rowwise_launch_geometry() {
               "null row-wise grid output accepted");
 }
 
+
+void check_reduce_launch_geometry() {
+  using cuda_kernels::detail::ReduceLaunchGeometry;
+  using cuda_kernels::detail::kReduceBlockSize;
+  using cuda_kernels::detail::make_reduce_chunk_bounds;
+  using cuda_kernels::detail::make_reduce_launch_geometry;
+  using cuda_kernels::kReduceMaxBlocks;
+
+  ReduceLaunchGeometry geometry{};
+  host::check(make_reduce_launch_geometry(0, &geometry) && geometry.blocks == 0 &&
+                  geometry.chunk == 0,
+              kTest, "zero-length reduction geometry changed");
+  host::check(!make_reduce_launch_geometry(1, nullptr), kTest,
+              "null reduction geometry output accepted");
+
+  host::check(make_reduce_launch_geometry(1, &geometry) && geometry.blocks == 1 &&
+                  geometry.chunk == 1,
+              kTest, "single-element reduction geometry");
+  host::check(make_reduce_launch_geometry(kReduceBlockSize, &geometry) &&
+                  geometry.blocks == 1 && geometry.chunk == kReduceBlockSize,
+              kTest, "block-sized reduction geometry");
+  host::check(make_reduce_launch_geometry(kReduceBlockSize + 1, &geometry) &&
+                  geometry.blocks == 2 && geometry.chunk ==
+                      kReduceBlockSize / 2 + 1,
+              kTest, "non-divisible block boundary geometry");
+
+  constexpr std::size_t kCapElements = kReduceMaxBlocks * kReduceBlockSize;
+  host::check(make_reduce_launch_geometry(kCapElements, &geometry) &&
+                  geometry.blocks == kReduceMaxBlocks &&
+                  geometry.chunk == kReduceBlockSize,
+              kTest, "4096-block cap boundary");
+  host::check(make_reduce_launch_geometry(kCapElements + 1, &geometry) &&
+                  geometry.blocks == kReduceMaxBlocks &&
+                  geometry.chunk == kReduceBlockSize + 1,
+              kTest, "4096-block cap exceeded");
+
+  constexpr std::size_t kSizeMax = std::numeric_limits<std::size_t>::max();
+  host::check(make_reduce_launch_geometry(kSizeMax, &geometry) &&
+                  geometry.blocks == kReduceMaxBlocks && geometry.chunk > 0,
+              kTest, "SIZE_MAX reduction geometry rejected");
+
+  std::size_t previous_end = 0;
+  for (std::size_t block = 0; block < geometry.blocks; ++block) {
+    std::size_t start = 0;
+    std::size_t end = 0;
+    host::check(make_reduce_chunk_bounds(kSizeMax, geometry, block, &start, &end),
+                kTest, "SIZE_MAX chunk bounds rejected");
+    host::check(start == previous_end && end > start && end <= kSizeMax, kTest,
+                "SIZE_MAX chunk bounds overflowed or left a gap");
+    previous_end = end;
+  }
+  host::check(previous_end == kSizeMax, kTest,
+              "SIZE_MAX chunks did not cover the complete range");
+
+  std::size_t start = 0;
+  std::size_t end = 0;
+  host::check(!make_reduce_chunk_bounds(0, geometry, 0, &start, &end), kTest,
+              "zero-length input produced a chunk");
+  host::check(!make_reduce_chunk_bounds(kSizeMax, geometry, geometry.blocks,
+                                        &start, &end),
+              kTest, "out-of-range block index accepted");
+  host::check(!make_reduce_chunk_bounds(kSizeMax, geometry, 0, nullptr, &end),
+              kTest, "null chunk start accepted");
+}
+
 void check_sum_reference() {
   host::check(host::sum_reference(std::vector<float>{}) == 0.0, kTest, "empty sum");
   host::check(host::sum_reference(std::vector<float>{1.0f, 2.0f, 3.0f}) == 6.0, kTest,
@@ -196,6 +262,7 @@ int main() {
   check_gemm_reference();
   check_gemm_launch_geometry();
   check_rowwise_launch_geometry();
+  check_reduce_launch_geometry();
   check_sum_reference();
   check_random_floats();
   check_softmax_reference();

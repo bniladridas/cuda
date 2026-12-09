@@ -1,16 +1,16 @@
 #include "cuda_kernels/reduce.cuh"
 
-#include <algorithm>
 #include <cstddef>
 
 #include <cuda_runtime.h>
 
 #include "cuda_check.h"
+#include "reduce_launch_config.h"
 
 namespace cuda_kernels {
 namespace {
 
-constexpr int kBlockSize = 256;
+constexpr int kBlockSize = static_cast<int>(detail::kReduceBlockSize);
 // warp_reduce uses a full-mask shuffle, which is only defined when every lane
 // of the warp is active. That requires the block to be a whole number of warps.
 static_assert(kBlockSize % 32 == 0, "block size must be a whole number of warps");
@@ -47,19 +47,24 @@ __device__ __forceinline__ T block_reduce(T val, T* warp_sums) {
 // Pass 1: each block reduces one contiguous chunk into partials[blockIdx.x].
 template <typename T>
 __global__ void reduce_partial_kernel(const T* __restrict__ x, T* __restrict__ partials,
-                                      std::size_t n, std::size_t chunk) {
+                                      std::size_t n, detail::ReduceLaunchGeometry geometry) {
   __shared__ T warp_sums[kWarpsPerBlock];
 
-  const std::size_t start = chunk * blockIdx.x;
-  // Blocks starting past n own no work. The last block extends to n so the
-  // remainder left by ceil-scaled chunks is never stranded.
-  const std::size_t end =
-      (start >= n) ? start : ((blockIdx.x + 1 == gridDim.x) ? n : min(start + chunk, n));
+  std::size_t start = 0;
+  std::size_t end = 0;
+  if (!detail::make_reduce_chunk_bounds(n, geometry, blockIdx.x, &start, &end)) {
+    return;
+  }
 
+  const std::size_t count = end - start;
   T acc{};
-  for (std::size_t i = start + threadIdx.x; i < end;
-       i += static_cast<std::size_t>(blockDim.x)) {
-    acc += x[i];
+  for (std::size_t offset = threadIdx.x; offset < count;) {
+    acc += x[start + offset];
+    const std::size_t stride = static_cast<std::size_t>(blockDim.x);
+    if (count - offset <= stride) {
+      break;
+    }
+    offset += stride;
   }
 
   const T block_val = block_reduce(acc, warp_sums);
@@ -95,17 +100,16 @@ void launch_reduce_typed(const T* x, T* out, T* scratch, std::size_t n, void* st
     return;
   }
 
-  const std::size_t blocks =
-      std::min<std::size_t>((n + kBlockSize - 1) / kBlockSize, kReduceMaxBlocks);
-  // ceil so chunk * blocks >= n; the kernel then clips every block to n and
-  // lets the final block absorb the remainder.
-  const std::size_t chunk = (n + blocks - 1) / blocks;
+  detail::ReduceLaunchGeometry geometry{};
+  if (!detail::make_reduce_launch_geometry(n, &geometry)) {
+    return;
+  }
 
   reduce_partial_kernel<T>
-      <<<static_cast<int>(blocks), kBlockSize, 0, s>>>(x, scratch, n, chunk);
+      <<<static_cast<int>(geometry.blocks), kBlockSize, 0, s>>>(x, scratch, n, geometry);
   CUDA_CHECK_LAST_ERROR();
 
-  reduce_final_kernel<T><<<1, kBlockSize, 0, s>>>(scratch, out, static_cast<int>(blocks));
+  reduce_final_kernel<T><<<1, kBlockSize, 0, s>>>(scratch, out, static_cast<int>(geometry.blocks));
   CUDA_CHECK_LAST_ERROR();
 }
 
