@@ -148,7 +148,7 @@ jobs:
       - name: Install C++ quality tools
         run: |
           python3 -m pip install --disable-pip-version-check --quiet \
-            clang-format==22.1.8 clang-tidy==22.1.8
+            clang-format==23.1.5 clang-tidy==22.1.8
 
       - name: Check C++ and CUDA formatting
         run: |

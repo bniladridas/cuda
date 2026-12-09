@@ -130,7 +130,7 @@ It does not cover the kernels. Install the pinned tools in a virtual environment
 if your Python environment is externally managed.
 
 ```bash
-python3 -m pip install clang-format==22.1.8 clang-tidy==22.1.8
+python3 -m pip install clang-format==23.1.5 clang-tidy==22.1.8
 
 git ls-files -z '*.cpp' '*.h' '*.cu' '*.cuh' |
   xargs -0 clang-format --dry-run --Werror
