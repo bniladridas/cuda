@@ -19,6 +19,9 @@ program test_fortran_c_api
                       4_c_int64_t, c_null_ptr)
   if (status /= status_success) error stop "valid vecadd binding failed"
 
+  status = vecadd_f32(c_null_ptr, c_null_ptr, c_null_ptr, -1_c_int64_t, c_null_ptr)
+  if (status /= status_invalid_argument) error stop "negative vecadd length accepted"
+
   status = reduce_f32(c_null_ptr, c_null_ptr, c_null_ptr, 0_c_int64_t, &
                       0_c_int64_t, c_null_ptr)
   if (status /= status_invalid_argument) error stop "null reduction output accepted"
@@ -31,7 +34,13 @@ program test_fortran_c_api
                       4_c_int64_t, 4096_c_int64_t, c_null_ptr)
   if (status /= status_success) error stop "valid reduction binding failed"
 
+  status = reduce_f32(c_loc(input(1)), c_loc(output(1)), c_loc(scratch(1)), &
+                      4_c_int64_t, -1_c_int64_t, c_null_ptr)
+  if (status /= status_invalid_argument) error stop "negative scratch size accepted"
+
   scratch_elements = reduce_scratch_elems(1_c_int64_t)
   if (scratch_elements /= 4096_c_int64_t) error stop "scratch size mismatch"
+  scratch_elements = reduce_scratch_elems(-1_c_int64_t)
+  if (scratch_elements /= -1_c_int64_t) error stop "negative scratch query mismatch"
   print *, "OK [fortran_c_api] ISO_C_BINDING compile/link and validation passed"
 end program test_fortran_c_api

@@ -37,7 +37,10 @@ written asynchronously as zero.
 
 The ABI returns stable status values for invalid arguments, unrepresentable
 byte counts, and insufficient scratch. The scratch helper returns
-`UINT64_MAX` if `n` cannot be represented by `size_t`.
+`UINT64_MAX` if `n` cannot be represented by `size_t`. Since Fortran has no
+standard unsigned integer kind, the Fortran wrapper rejects negative counts
+and scratch sizes before calling the C ABI. Its scratch helper maps the
+`UINT64_MAX` sentinel to `-1_c_int64_t`.
 
 The existing C++ launchers use the repository's fail-fast policy for immediate
 CUDA API and launch errors. The adapter preserves that behavior: those errors
