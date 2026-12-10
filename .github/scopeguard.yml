@@ -64,6 +64,7 @@ scopes:
     - "src/**"
     - "include/**"
     - "kernels/**"
+    - "examples/fortran/**"
   labels:
     - "labels/**"
     - ".github/labels.yml"

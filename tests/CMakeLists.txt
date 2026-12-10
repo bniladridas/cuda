@@ -9,6 +9,27 @@ target_include_directories(test_host PRIVATE
 cuda_kernels_set_host_warnings(test_host)
 add_test(NAME host_reference COMMAND test_host)
 
+# Compile a genuine C translation unit and link it to the C++ adapter. Test
+# stubs replace only the CUDA launchers, so validation runs on CPU-only hosts.
+add_executable(test_c_api
+  test_c_api.c
+  ${PROJECT_SOURCE_DIR}/src/c_api.cpp
+  c_api_launch_stubs.cpp)
+target_include_directories(test_c_api PRIVATE ${PROJECT_SOURCE_DIR}/include)
+set_target_properties(test_c_api PROPERTIES LINKER_LANGUAGE CXX)
+cuda_kernels_set_host_warnings(test_c_api)
+add_test(NAME c_api COMMAND test_c_api)
+
+if(CMAKE_Fortran_COMPILER)
+  add_executable(test_fortran_c_api
+    test_fortran_c_api.f90
+    ${PROJECT_SOURCE_DIR}/examples/fortran/c_api.f90
+    c_api_fortran_stubs.c)
+  target_include_directories(test_fortran_c_api PRIVATE ${PROJECT_SOURCE_DIR}/include)
+  cuda_kernels_set_host_warnings(test_fortran_c_api)
+  add_test(NAME fortran_c_api COMMAND test_fortran_c_api)
+endif()
+
 add_executable(test_int8_gemm_reference test_int8_gemm_reference.cpp)
 target_include_directories(test_int8_gemm_reference PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 cuda_kernels_set_host_warnings(test_int8_gemm_reference)
@@ -67,9 +88,6 @@ if(CUDA_KERNELS_HAVE_CUDA)
     target_link_libraries(test_${name} PRIVATE cuda_kernels::cudakernels)
     cuda_kernels_set_host_warnings(test_${name})
     add_test(NAME ${name} COMMAND test_${name})
-    # Labelled so a GPU run can be selected with `ctest -L gpu`. The label does
-    # not make a skip visible: the binaries exit 0 when no device is present, so
-    # run runners/test.sh, which detects the SKIPPED output.
-    set_tests_properties(${name} PROPERTIES LABELS "gpu")
+    set_tests_properties(test_${name} PROPERTIES LABELS "gpu")
   endforeach()
 endif()
