@@ -55,9 +55,10 @@ claim GPU execution.
 
 ## Host-only smoke tests
 
-The C and Fortran smoke tests link the adapter against test-only C++ launcher
-stubs. They verify C compilation, Fortran binding compilation, linking,
-versioning, scratch sizing, and invalid-argument paths. They do not validate
+The C smoke test links the C++ adapter against test-only C++ launcher stubs.
+The Fortran smoke test links the ISO_C_BINDING module against test-only C ABI
+stubs. Together they verify C compilation, Fortran binding compilation,
+linking, versioning, scratch sizing, and invalid-argument paths. They do not validate
 CUDA launch behavior or kernel correctness. Fortran is optional at configure
 time; when a Fortran compiler is present, CMake builds and runs its smoke test.
 GPU runtime validation remains pending an NVIDIA runner.
