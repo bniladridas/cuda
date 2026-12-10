@@ -3,15 +3,15 @@
 ## Decision
 
 Keep **CUDA C++ as the sole implementation language for the kernel core**.
-Do not add C or Fortran source targets to the default build yet.
+C and Fortran support is proposed as optional, off-by-default targets. They do not change the core build.
 
 | Track | Decision | Reason |
 | --- | --- | --- |
 | CUDA C++ | Adopt, current core | The existing kernels, launchers, tests and benchmark harness are already C++17/CUDA. |
-| C interoperability | Defer, preserve an option | The public launcher headers already avoid CUDA types, but there is no demonstrated C caller or ABI consumer that justifies freezing a C ABI today. |
-| Fortran | Defer | There is no current Fortran caller, numerical workload, compiler lane or GPU validation environment. A separate experiment can be justified later without changing the core. |
+| C interoperability | Proposed, in review | Optional C ABI header delegating to existing launchers. Off by default. |
+| Fortran | Proposed, in review | ISO_C_BINDING example consuming the C ABI. Off by default. |
 
-This is an engineering decision, not a language-count target. Revisit it when a concrete consumer or workload appears.
+This is an engineering decision, not a language-count target. The optional targets remain outside the default build until the ABI contract is stable.
 
 ## Current architecture
 
