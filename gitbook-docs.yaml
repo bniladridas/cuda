@@ -2,10 +2,18 @@ $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
   title: CUDA Kernel Engineering
   structure:
-    - type: space
+    - type: section
       key: cuda-kernel-docs
       title: CUDA Kernel Documentation
       path: cuda
+      description: Host-verified CUDA C++ kernels, benchmarks, and repository automation.
+      icon: https://raw.githubusercontent.com/bniladridas/cuda/main/assets/cuda-actions.png
       default: true
-      content:
-        directory: ./docs
+      children:
+        - type: space
+          key: cuda-kernel-docs-space
+          title: Documentation
+          path: docs
+          default: true
+          content:
+            directory: ./docs
