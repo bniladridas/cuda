@@ -46,7 +46,8 @@ extern "C" uint32_t cuda_kernels_c_api_version(void) noexcept {
   return CUDA_KERNELS_C_API_VERSION;
 }
 
-extern "C" const char* cuda_kernels_status_string(cuda_kernels_status status) noexcept {
+extern "C" const char* cuda_kernels_status_string(
+    cuda_kernels_status status) noexcept {
   switch (status) {
   case CUDA_KERNELS_STATUS_SUCCESS:
     return "success";
@@ -62,7 +63,10 @@ extern "C" const char* cuda_kernels_status_string(cuda_kernels_status status) no
 }
 
 extern "C" cuda_kernels_status cuda_kernels_vecadd_f32(
-    const float* device_a, const float* device_b, float* device_c, uint64_t n,
+    const float* device_a,
+    const float* device_b,
+    float* device_c,
+    uint64_t n,
     void* stream) noexcept {
   if (n > static_cast<uint64_t>(std::numeric_limits<std::size_t>::max() / sizeof(float))) {
     return CUDA_KERNELS_STATUS_SIZE_OVERFLOW;
@@ -86,8 +90,12 @@ extern "C" uint64_t cuda_kernels_reduce_scratch_elems(uint64_t n) noexcept {
 }
 
 extern "C" cuda_kernels_status cuda_kernels_reduce_f32(
-    const float* device_x, float* device_out, float* device_scratch, uint64_t n,
-    uint64_t scratch_elements, void* stream) noexcept {
+    const float* device_x,
+    float* device_out,
+    float* device_scratch,
+    uint64_t n,
+    uint64_t scratch_elements,
+    void* stream) noexcept {
   const cuda_kernels_status status =
       validate_reduction(device_x, device_out, device_scratch, n, scratch_elements);
   if (status != CUDA_KERNELS_STATUS_SUCCESS) return status;
@@ -97,8 +105,12 @@ extern "C" cuda_kernels_status cuda_kernels_reduce_f32(
 }
 
 extern "C" cuda_kernels_status cuda_kernels_reduce_f64(
-    const double* device_x, double* device_out, double* device_scratch, uint64_t n,
-    uint64_t scratch_elements, void* stream) noexcept {
+    const double* device_x,
+    double* device_out,
+    double* device_scratch,
+    uint64_t n,
+    uint64_t scratch_elements,
+    void* stream) noexcept {
   const cuda_kernels_status status =
       validate_reduction(device_x, device_out, device_scratch, n, scratch_elements);
   if (status != CUDA_KERNELS_STATUS_SUCCESS) return status;
