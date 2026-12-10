@@ -26,7 +26,7 @@
     },
     {
       "name": "kernels",
-      "description": "CUDA kernel implementations and launch behavior."
+      "description": "CUDA kernel implementations, launcher APIs, and language interoperability bindings."
     },
     {
       "name": "labels",

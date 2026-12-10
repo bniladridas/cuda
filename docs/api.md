@@ -169,3 +169,12 @@ is bounded by `K * 128 * 128`, so the launcher requires
 The input and output ranges must not overlap. The launch is asynchronous and
 uses the caller's stream. GPU execution and performance measurements remain
 pending NVIDIA hardware.
+
+
+## C and Fortran interoperability
+
+The optional versioned C ABI and the initial Fortran `ISO_C_BINDING` example
+cover vector addition and reduction only. Ownership, scratch sizing, status
+values, and asynchronous error behavior are documented in
+[`docs/c-api.md`](c-api.md). CPU-only smoke tests validate compilation,
+linking, and argument validation without running CUDA kernels.

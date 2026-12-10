@@ -132,6 +132,11 @@ jobs:
       - name: Test runner skip handling
         run: bash tests/test_runner.sh
 
+      - name: Install Fortran compiler for interoperability smoke test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gfortran
+
       - name: Configure (CPU only)
         run: |
           cmake -S . -B build-cpu \

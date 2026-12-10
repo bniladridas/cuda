@@ -8,8 +8,8 @@ Do not add C or Fortran source targets to the default build yet.
 | Track | Decision | Reason |
 | --- | --- | --- |
 | CUDA C++ | Adopt, current core | The existing kernels, launchers, tests and benchmark harness are already C++17/CUDA. |
-| C interoperability | Defer, preserve an option | The public launcher headers already avoid CUDA types, but there is no demonstrated C caller or ABI consumer that justifies freezing a C ABI today. |
-| Fortran | Defer | There is no current Fortran caller, numerical workload, compiler lane or GPU validation environment. A separate experiment can be justified later without changing the core. |
+| C interoperability | Adopt a minimal optional ABI for vecadd and reduction | The first version is deliberately narrow, versioned, caller-owned, and covered by CPU-only C compile/link tests. |
+| Fortran | Adopt an optional ISO_C_BINDING example for vecadd and reduction | The example demonstrates the C boundary only. It is not CUDA Fortran and does not allocate or execute device work in the CPU smoke test. |
 
 This is an engineering decision, not a language-count target. Revisit it when a concrete consumer or workload appears.
 
@@ -21,7 +21,7 @@ This is an engineering decision, not a language-count target. Revisit it when a 
 - `include/cuda_kernels/reduce.cuh` declares float and double `launch_reduce` overloads and the compile-time `launch_reduce_scratch_elems` helper.
 - Both headers use standard C++ headers and `std::size_t`. The stream is represented as `void*`, so the public declarations do not expose `cudaStream_t` or require CUDA headers.
 - The pointer arguments are device-memory pointers. The current interface does not allocate or own those buffers. The reduction caller supplies scratch sized using the documented helper.
-- The declarations are C++ namespaced functions, not a C ABI. Avoid describing them as C-compatible merely because CUDA types are hidden.
+- The declarations are C++ namespaced functions, not a C ABI. The separate optional C ABI in `include/cuda_kernels/c_api.h` delegates to these launchers.
 
 ### Implementations and host references
 
@@ -77,9 +77,9 @@ Do not imply that ordinary Fortran support validates CUDA Fortran, or that a CPU
 | Stage | Work | Acceptance evidence |
 | --- | --- | --- |
 | 0. Baseline audit | Record current API, kernel, host-reference, build, CI and benchmark boundaries. | This document stays aligned with source and workflow changes; GPU status remains explicit. |
-| 1. C consumer gate | Identify a real C caller and freeze only the minimum ABI it needs. If no caller exists, keep C deferred. | Written use case and ABI contract; C compile/link smoke test; ownership and error semantics; CPU tests; GPU tests when hardware is available. |
-| 2. Fortran feasibility | Compare a Fortran-to-C binding example with CUDA Fortran only if a concrete workload requires it. | Named compiler/toolchain, isolated example, reproducible compile/link CI, explicit CPU/GPU validation split and maintenance owner. |
-| 3. Adoption decision | Review evidence and decide adopt, defer or reject each track. | Follow-up implementation issue(s), measurable scope, CI requirements and no changes to the core until the gate is met. |
+| 1. Minimal C ABI | Expose vecadd and float/double reduction through a versioned C header. | C compile/link smoke test; caller-owned buffers; explicit stream and scratch contract; invalid-argument tests. |
+| 2. Fortran boundary | Keep the ISO_C_BINDING example limited to vecadd and reduction. | Fortran compile/link smoke test when a compiler is available; explicit CPU/GPU validation split. |
+| 3. Expand deliberately | Add the other five kernels only after the initial C/Fortran boundary is reviewed and proven. | Follow-up scope, matching C and Fortran tests, and CI evidence. |
 | Kernel evolution | Continue CUDA C++ work independently: matrix multiplication/tiling, shared-memory and occupancy study, then profiling-led optimization. | Correctness first; benchmark only on recorded NVIDIA hardware with environment and commit provenance. |
 
 ## Non-goals and validation limits
@@ -88,5 +88,17 @@ Do not imply that ordinary Fortran support validates CUDA Fortran, or that a CPU
 - No extra language targets merely to increase repository language count.
 - No untestable compiler scaffolding in the default build.
 - No claims of GPU correctness or performance from CPU-only CI.
-- No C ABI promise until ownership, error handling and a real consumer are established.
+- Do not expand the initial vecadd/reduction ABI until ownership, scratch, status, and CI behavior have been reviewed.
 - No CUDA Fortran claim from a standard Fortran interoperability example.
+
+
+## Initial C ABI boundary
+
+The first C ABI is implemented in `include/cuda_kernels/c_api.h` and
+`src/c_api.cpp`. It covers vecadd FP32 and reduction FP32/FP64 only. The
+adapter validates pointer presence, element-byte representability, and
+reduction scratch capacity before delegating to the existing C++ launchers.
+The ABI does not own allocations or streams. See [C and Fortran
+interoperability](c-api.md) for the exact status and asynchronous error
+contract. CPU-only tests link the same adapter against launcher stubs; they do
+not claim CUDA correctness.

@@ -347,8 +347,9 @@ vendor-library comparisons measured separately.
 
 GPU-dependent optimization waits on a recorded NVIDIA device result.
 
-CUDA C++ stays the implementation core. C interoperability and Fortran are
-evidence-gated follow-up tracks, not part of the current build. See
+CUDA C++ stays the implementation core. An optional C ABI and Fortran
+`ISO_C_BINDING` example currently cover vecadd and reduction only. See
+[`docs/c-api.md`](docs/c-api.md) and
 [`docs/language-roadmap.md`](docs/language-roadmap.md).
 
 <br>
