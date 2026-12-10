@@ -7,7 +7,7 @@ site:
       title: CUDA Kernel Documentation
       path: cuda
       description: Host-verified CUDA C++ kernels, benchmarks, and repository automation.
-      icon: cube
+      icon: https://raw.githubusercontent.com/bniladridas/cuda/main/assets/cuda-actions.png
       default: true
       children:
         - type: space
