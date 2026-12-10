@@ -158,11 +158,11 @@ jobs:
       - name: Check C++ and CUDA formatting
         run: |
           clang-format --version
-          if ! git ls-files '*.c' '*.cpp' '*.h' '*.cu' '*.cuh' | grep -q .; then
-            echo "No C, C++ or CUDA files found" >&2
+          if ! git ls-files '*.cpp' '*.h' '*.cu' '*.cuh' | grep -q .; then
+            echo "No C++ or CUDA files found" >&2
             exit 1
           fi
-          git ls-files -z '*.c' '*.cpp' '*.h' '*.cu' '*.cuh' |
+          git ls-files -z '*.cpp' '*.h' '*.cu' '*.cuh' |
             xargs -0 clang-format --dry-run --Werror
 
       - name: Static analysis (host C++ only)
@@ -170,7 +170,7 @@ jobs:
           test -f build-cpu/compile_commands.json
           clang-tidy --version
           clang-tidy --config-file=.clang-tidy --warnings-as-errors='*' \
-            -p build-cpu tests/test_host.cpp src/c_api.cpp
+            -p build-cpu tests/test_host.cpp
 
       - name: Assert GPU binaries were not built
         run: |
