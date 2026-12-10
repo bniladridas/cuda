@@ -147,7 +147,7 @@ jobs:
       - name: Build
         run: cmake --build build-cpu -j"$(nproc)"
 
-      - name: Test (host reference and language ABI smoke tests)
+      - name: Test (host reference only)
         run: ctest --test-dir build-cpu --output-on-failure
 
       - name: Install C++ quality tools
@@ -155,7 +155,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check --quiet \
             clang-format==23.1.5 clang-tidy==22.1.8
 
-      - name: Check C, C++ and CUDA formatting
+      - name: Check C++ and CUDA formatting
         run: |
           clang-format --version
           if ! git ls-files '*.c' '*.cpp' '*.h' '*.cu' '*.cuh' | grep -q .; then
