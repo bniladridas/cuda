@@ -1,9 +1,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+
 #include "cuda_kernels/c_api.h"
 
-static void check(int condition, const char *message) {
+static void check(int condition, const char* message) {
   if (!condition) {
     fprintf(stderr, "FAIL [c_api]: %s\n", message);
     exit(1);
@@ -24,27 +25,36 @@ int main(void) {
   check(cuda_kernels_status_string(CUDA_KERNELS_STATUS_INVALID_ARGUMENT) != NULL,
         "status string");
 
-  check(cuda_kernels_vecadd_f32(NULL, NULL, NULL, 0, NULL) ==
-            CUDA_KERNELS_STATUS_SUCCESS, "empty vecadd accepts null pointers");
+  check(cuda_kernels_vecadd_f32(NULL, NULL, NULL, 0, NULL) == CUDA_KERNELS_STATUS_SUCCESS,
+        "empty vecadd accepts null pointers");
   check(cuda_kernels_vecadd_f32(NULL, input, &output, 1, NULL) ==
-            CUDA_KERNELS_STATUS_INVALID_ARGUMENT, "vecadd rejects null input");
+            CUDA_KERNELS_STATUS_INVALID_ARGUMENT,
+        "vecadd rejects null input");
   check(cuda_kernels_vecadd_f32(input, input, &output, 4, NULL) ==
-            CUDA_KERNELS_STATUS_SUCCESS, "valid vecadd forwards to C++ launcher");
+            CUDA_KERNELS_STATUS_SUCCESS,
+        "valid vecadd forwards to C++ launcher");
   check(cuda_kernels_vecadd_f32(input, input, &output, UINT64_MAX, NULL) ==
-            CUDA_KERNELS_STATUS_SIZE_OVERFLOW, "vecadd rejects byte overflow");
+            CUDA_KERNELS_STATUS_SIZE_OVERFLOW,
+        "vecadd rejects byte overflow");
 
   check(cuda_kernels_reduce_f32(NULL, NULL, NULL, 0, 0, NULL) ==
-            CUDA_KERNELS_STATUS_INVALID_ARGUMENT, "reduction requires output");
+            CUDA_KERNELS_STATUS_INVALID_ARGUMENT,
+        "reduction requires output");
   check(cuda_kernels_reduce_f32(NULL, &output, NULL, 0, 0, NULL) ==
-            CUDA_KERNELS_STATUS_SUCCESS, "empty reduction permits null input and scratch");
+            CUDA_KERNELS_STATUS_SUCCESS,
+        "empty reduction permits null input and scratch");
   check(cuda_kernels_reduce_f32(input, &output, scratch, 4, 1, NULL) ==
-            CUDA_KERNELS_STATUS_INSUFFICIENT_SCRATCH, "reduction checks scratch length");
+            CUDA_KERNELS_STATUS_INSUFFICIENT_SCRATCH,
+        "reduction checks scratch length");
   check(cuda_kernels_reduce_f32(NULL, &output, scratch, 4, 4096, NULL) ==
-            CUDA_KERNELS_STATUS_INVALID_ARGUMENT, "reduction rejects null input");
+            CUDA_KERNELS_STATUS_INVALID_ARGUMENT,
+        "reduction rejects null input");
   check(cuda_kernels_reduce_f32(input, &output, scratch, 4, 4096, NULL) ==
-            CUDA_KERNELS_STATUS_SUCCESS, "valid float32 reduction forwards");
+            CUDA_KERNELS_STATUS_SUCCESS,
+        "valid float32 reduction forwards");
   check(cuda_kernels_reduce_f64(d_input, &d_output, d_scratch, 4, 4096, NULL) ==
-            CUDA_KERNELS_STATUS_SUCCESS, "valid float64 reduction forwards");
+            CUDA_KERNELS_STATUS_SUCCESS,
+        "valid float64 reduction forwards");
 
   puts("OK [c_api] C compile/link and argument validation passed");
   return 0;
