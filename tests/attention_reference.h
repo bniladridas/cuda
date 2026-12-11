@@ -66,15 +66,13 @@ inline std::vector<float> attention_reference(const std::vector<float>& q,
   std::size_t v_count = 0;
   std::size_t score_count = 0;
   std::size_t output_count = 0;
-  if (lq == 0 || lk == 0 || d == 0 || dv == 0 ||
-      !attention_checked_product(lq, d, &q_count) ||
-      !attention_checked_product(lk, d, &k_count) ||
-      !attention_checked_product(lk, dv, &v_count) ||
-      !attention_checked_product(lq, lk, &score_count) ||
-      !attention_checked_product(lq, dv, &output_count) ||
-      q.size() != q_count || k.size() != k_count || v.size() != v_count) {
-    return {};
-  }
+  if (lq == 0 || lk == 0 || d == 0 || dv == 0) return {};
+  if (!attention_checked_product(lq, d, &q_count)) return {};
+  if (!attention_checked_product(lk, d, &k_count)) return {};
+  if (!attention_checked_product(lk, dv, &v_count)) return {};
+  if (!attention_checked_product(lq, lk, &score_count)) return {};
+  if (!attention_checked_product(lq, dv, &output_count)) return {};
+  if (q.size() != q_count || k.size() != k_count || v.size() != v_count) return {};
   std::vector<double> scores;
   std::vector<double> probabilities;
   attention_reference_intermediates(q, k, lq, lk, d, &scores, &probabilities);
