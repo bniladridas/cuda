@@ -5,7 +5,7 @@ name: Confidence
 # not in the trigger list because the base-branch boundary is not verified for
 # that event; use manual dispatch to recompute after a review.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize

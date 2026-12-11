@@ -4,7 +4,7 @@ name: Scope Guard
 # branch, so a pull request cannot alter the code that reads it. The job is
 # read-only, checks out no pull request code, and references no secret.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
