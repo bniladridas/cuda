@@ -21,9 +21,13 @@ inline void attention_reference_intermediates(const std::vector<float>& q,
                                               std::size_t lk, std::size_t d,
                                               std::vector<double>* scores,
                                               std::vector<double>* probabilities) {
+  std::size_t q_count = 0;
+  std::size_t k_count = 0;
   std::size_t score_count = 0;
-  const bool valid = attention_checked_product(lq, lk, &score_count);
-  if (!valid) {
+  const bool valid = attention_checked_product(lq, d, &q_count) &&
+                     attention_checked_product(lk, d, &k_count) &&
+                     attention_checked_product(lq, lk, &score_count);
+  if (!valid || q.size() != q_count || k.size() != k_count || d == 0 || lk == 0) {
     scores->clear();
     probabilities->clear();
     return;
