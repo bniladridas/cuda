@@ -22,7 +22,7 @@ class LockMergedPullRequestWorkflowTests(unittest.TestCase):
         triggers = workflow.get("on")
         if triggers is None:
             triggers = workflow.get(True)
-        self.assertEqual(triggers["pull_request_target"]["types"], ["closed"])
+        self.assertEqual(triggers["pull_request"]["types"], ["closed"])
 
     def test_locks_only_merged_pull_requests(self):
         workflow = self.load_workflow()
