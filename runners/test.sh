@@ -21,6 +21,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 GPU_REQUIRED="${GPU_REQUIRED:-0}"
 
+case "$GPU_REQUIRED" in
+  0|1) ;;
+  *)
+    echo "invalid GPU_REQUIRED='$GPU_REQUIRED'; expected 0 or 1" >&2
+    exit 2
+    ;;
+esac
+
 if [ ! -d "$BUILD_DIR" ]; then
   echo "no build directory at $BUILD_DIR; run runners/build.sh first" >&2
   exit 2

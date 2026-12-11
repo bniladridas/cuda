@@ -66,16 +66,39 @@ assert_tests_ran_once() {
   }
 }
 
-# Optional GPU skips are visible and each registered test runs once.
-: > "$TMP/log"
-output="$(PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
-  BUILD_DIR="$TMP/build" "$ROOT/runners/test.sh" 2>&1)"
-assert_tests_ran_once host_reference vecadd reduce
-[[ "$output" == *"SKIPPED (not a pass): vecadd"* ]]
-[[ "$output" == *"SKIPPED (not a pass): reduce"* ]]
-[[ "$output" == *"GPU kernels were NOT verified"* ]]
+# Unset and explicit 0 both retain optional-skip behavior.
+for required in unset 0; do
+  : > "$TMP/log"
+  if [[ "$required" == unset ]]; then
+    output="$(PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
+      BUILD_DIR="$TMP/build" "$ROOT/runners/test.sh" 2>&1)"
+  else
+    output="$(PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
+      BUILD_DIR="$TMP/build" GPU_REQUIRED=0 "$ROOT/runners/test.sh" 2>&1)"
+  fi
+  assert_tests_ran_once host_reference vecadd reduce
+  [[ "$output" == *"SKIPPED (not a pass): vecadd"* ]]
+  [[ "$output" == *"SKIPPED (not a pass): reduce"* ]]
+  [[ "$output" == *"GPU kernels were NOT verified"* ]]
+done
 
-# GPU_REQUIRED rejects a skipped GPU test, without re-running the suite.
+# Invalid values fail before CTest is invoked, so a typo cannot look like a skip.
+for invalid in true tru 2 yes; do
+  : > "$TMP/log"
+  if PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
+    BUILD_DIR="$TMP/build" GPU_REQUIRED="$invalid" "$ROOT/runners/test.sh" >"$TMP/invalid.log" 2>&1; then
+    echo "GPU_REQUIRED=$invalid was unexpectedly accepted" >&2
+    exit 1
+  fi
+  grep -q "invalid GPU_REQUIRED='$invalid'; expected 0 or 1" "$TMP/invalid.log"
+  [ ! -s "$TMP/log" ] || {
+    echo "CTest ran for invalid GPU_REQUIRED=$invalid" >&2
+    cat "$TMP/log" >&2
+    exit 1
+  }
+done
+
+# GPU_REQUIRED=1 rejects a skipped GPU test, without re-running the suite.
 : > "$TMP/log"
 if PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
   BUILD_DIR="$TMP/build" GPU_REQUIRED=1 "$ROOT/runners/test.sh" >"$TMP/required.log" 2>&1; then
@@ -104,4 +127,4 @@ fi
 assert_tests_ran_once host_reference vecadd reduce
 grep -q "intentional test failure diagnostic" "$TMP/failure.log"
 
-printf 'ok: single CTest execution, skip reporting, GPU_REQUIRED, and failure diagnostics\n'
+printf 'ok: GPU_REQUIRED values, single CTest execution, skip reporting, and failure diagnostics\n'
