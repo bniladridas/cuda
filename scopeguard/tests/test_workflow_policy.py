@@ -25,9 +25,10 @@ class ScopeGuardWorkflowTests(unittest.TestCase):
 
     def test_triggers_on_the_base_side(self):
         triggers = self.triggers(self.load_workflow())
-        self.assertNotIn("pull_request", triggers)
+        self.assertIn("pull_request", triggers)
+        self.assertNotIn("pull_request_target", triggers)
         self.assertEqual(
-            triggers["pull_request_target"]["types"],
+            triggers["pull_request"]["types"],
             ["opened", "edited", "synchronize", "reopened", "ready_for_review"],
         )
         self.assertIn("pr_number", triggers["workflow_dispatch"]["inputs"])
