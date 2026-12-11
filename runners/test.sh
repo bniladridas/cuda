@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
-GPU_REQUIRED="${GPU_REQUIRED:-0}"
+GPU_REQUIRED="${GPU_REQUIRED-0}"
 
 case "$GPU_REQUIRED" in
   0|1) ;;
