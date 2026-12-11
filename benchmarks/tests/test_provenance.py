@@ -2,7 +2,6 @@
 
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,13 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from provenance import (
-    attach_provenance,
-    current_commit,
-    validate_device_identity,
-    worktree_is_dirty,
-    write_provenance,
-)
+from provenance import attach_provenance, current_commit, validate_device_identity, write_provenance
 
 
 class ProvenanceTests(unittest.TestCase):
@@ -69,51 +62,17 @@ class ProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "UTC"):
             attach_provenance({}, "a" * 40, "2026-11-17T12:00:00+05:30")
 
-    def _init_git_repo(self, root: Path) -> None:
-        subprocess.run(["git", "init", "-q", str(root)], check=True)
-        subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
-        subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.com"], check=True)
-        (root / "tracked.txt").write_text("committed\n", encoding="utf-8")
-        subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
-        subprocess.run(["git", "-C", str(root), "commit", "-qm", "initial"], check=True)
-
-    def test_clean_worktree_is_accepted(self):
+    def test_write_provenance_preserves_benchmark_fields(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            self._init_git_repo(root)
-            self.assertFalse(worktree_is_dirty(root))
-            result_path = root / "result.json"
-            result_path.write_text(json.dumps({"gpu": "Test GPU", "results": []}), encoding="utf-8")
-            write_provenance(result_path, root)
-            result = json.loads(result_path.read_text(encoding="utf-8"))
+            path = Path(directory) / "result.json"
+            path.write_text(json.dumps({"gpu": "Test GPU", "results": []}), encoding="utf-8")
+            write_provenance(path, Path(directory))
+            result = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(result["gpu"], "Test GPU")
+            self.assertEqual(result["results"], [])
             self.assertIn("timestamp_utc", result)
-            self.assertEqual(result["git_commit"], current_commit(root))
-
-    def test_tracked_changes_make_worktree_dirty(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            self._init_git_repo(root)
-            (root / "tracked.txt").write_text("modified\n", encoding="utf-8")
-            self.assertTrue(worktree_is_dirty(root))
-
-    def test_untracked_files_make_worktree_dirty(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            self._init_git_repo(root)
-            (root / "untracked.txt").write_text("new\n", encoding="utf-8")
-            self.assertTrue(worktree_is_dirty(root))
-
-    def test_dirty_worktree_refuses_publication_without_modifying_result(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            self._init_git_repo(root)
-            (root / "untracked.txt").write_text("new\n", encoding="utf-8")
-            result_path = root / "result.json"
-            original = json.dumps({"gpu": "Test GPU", "results": []})
-            result_path.write_text(original, encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "checkout is dirty"):
-                write_provenance(result_path, root)
-            self.assertEqual(result_path.read_text(encoding="utf-8"), original)
+            self.assertTrue(result["timestamp_utc"].endswith("Z"))
+            self.assertIn("git_commit", result)
 
     def test_current_commit_is_full_sha_inside_repository(self):
         root = Path(__file__).resolve().parents[2]

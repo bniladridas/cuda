@@ -66,7 +66,7 @@ base="${gpu_slug}-${stamp}-${commit}"
 
 # Keep the temporary file in the destination directory so publication is a
 # same-filesystem operation. mktemp supplies a collision-resistant suffix.
-tmp="$(mktemp "$RESULTS_DIR/.${base}.tmp.XXXXXX")"
+tmp="$(mktemp "$RESULTS_DIR/.${base}.tmp.XXXXXX.json")"
 # shellcheck disable=SC2086
 if ! "$BIN" --json ${BENCH_ARGS:-} > "$tmp"; then
   echo "benchmark failed; result was not published" >&2
@@ -88,6 +88,7 @@ touch "$tmp"
 # link(2) creates the final name atomically and fails rather than overwriting
 # an existing result. The temporary file and final file are on one filesystem.
 suffix="${tmp##*.tmp.}"
+suffix="${suffix%.json}"
 out="$RESULTS_DIR/${base}-${suffix}.json"
 if ! ln -- "$tmp" "$out"; then
   echo "could not publish benchmark result without overwriting: $out" >&2
