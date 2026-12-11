@@ -120,11 +120,8 @@ class ProvenanceTests(unittest.TestCase):
     def test_git_status_failure_refuses_publication(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            completed = subprocess.CompletedProcess(
-                args=["git", "rev-parse"], returncode=0, stdout="a" * 40 + "\\n", stderr=""
-            )
             failure = subprocess.CalledProcessError(128, ["git", "status"], stderr="index unreadable")
-            with patch("provenance.subprocess.run", side_effect=[completed, failure]):
+            with patch("provenance.subprocess.run", side_effect=failure):
                 with self.assertRaisesRegex(ValueError, "unable to inspect benchmark checkout status"):
                     worktree_is_dirty(root)
 
