@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   suggest:
-    if: github.event_name == 'pull_request_target' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -1,7 +1,7 @@
 name: PR Metadata
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, reopened, synchronize, edited, ready_for_review]
   workflow_dispatch:
     inputs:
