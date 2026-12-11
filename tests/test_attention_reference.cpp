@@ -35,6 +35,23 @@ int main() {
   host::check(host::attention_reference({}, {}, {}, max, 1, 1, 2).empty(),
               "attention_reference", "output shape multiplication overflow");
 
+
+  std::vector<double> scores = {1.0};
+  std::vector<double> probabilities = {1.0};
+  host::attention_reference_intermediates({}, {}, 2, 1, max, &scores, &probabilities);
+  host::check(scores.empty() && probabilities.empty(), "attention_reference",
+              "intermediate query shape multiplication overflow");
+  scores = {1.0};
+  probabilities = {1.0};
+  host::attention_reference_intermediates({}, {}, 1, 2, max, &scores, &probabilities);
+  host::check(scores.empty() && probabilities.empty(), "attention_reference",
+              "intermediate key shape multiplication overflow");
+  scores = {1.0};
+  probabilities = {1.0};
+  host::attention_reference_intermediates({}, {}, 1, 1, 1, &scores, &probabilities);
+  host::check(scores.empty() && probabilities.empty(), "attention_reference",
+              "intermediate input size mismatch");
+
   std::printf("OK [attention_reference] all host checks passed\n");
   return 0;
 }
