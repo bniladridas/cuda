@@ -74,7 +74,8 @@ class ProvenanceTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
         subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.com"], check=True)
         (root / "tracked.txt").write_text("committed\n", encoding="utf-8")
-        subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+        (root / ".gitignore").write_text("result.json\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(root), "add", "tracked.txt", ".gitignore"], check=True)
         subprocess.run(["git", "-C", str(root), "commit", "-qm", "initial"], check=True)
 
     def test_clean_worktree_is_accepted(self):
