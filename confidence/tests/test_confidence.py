@@ -1296,8 +1296,8 @@ class WorkflowPolicyTests(unittest.TestCase):
         triggers = workflow.get("on")
         if triggers is None:
             triggers = workflow.get(True)
-        self.assertIn("pull_request_target", triggers)
-        self.assertNotIn("pull_request", triggers)
+        self.assertIn("pull_request", triggers)
+        self.assertNotIn("pull_request_target", triggers)
         self.assertNotIn("pull_request_review", triggers)
         self.assertIn("workflow_dispatch", triggers)
 

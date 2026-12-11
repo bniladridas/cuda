@@ -11,11 +11,11 @@ WORKFLOW = ROOT / ".github" / "workflows" / "suggestions.yml"
 
 
 class SuggestionWorkflowPolicyTests(unittest.TestCase):
-    def test_uses_pull_request_target_and_only_comment_permissions(self):
+    def test_uses_pull_request_and_only_comment_permissions(self):
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         triggers = workflow.get("on", workflow.get(True))
         self.assertEqual(
-            triggers["pull_request_target"]["types"],
+            triggers["pull_request"]["types"],
             ["opened", "synchronize", "reopened", "ready_for_review"],
         )
         self.assertEqual(workflow["permissions"], {"contents": "read"})

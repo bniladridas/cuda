@@ -1,7 +1,7 @@
 name: Format Suggestions
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   suggest:
-    if: github.event_name == 'pull_request_target' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
