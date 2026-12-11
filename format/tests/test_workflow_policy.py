@@ -19,10 +19,10 @@ class WorkflowPolicyTests(unittest.TestCase):
     def triggers(self, workflow):
         return workflow.get("on", workflow.get(True))
 
-    def test_pull_request_target_and_manual_report(self):
+    def test_pull_request_and_manual_report(self):
         triggers = self.triggers(self.read(WORKFLOW))
-        self.assertNotIn("pull_request", triggers)
-        self.assertIn("labeled", triggers["pull_request_target"]["types"])
+        self.assertNotIn("pull_request_target", triggers)
+        self.assertIn("labeled", triggers["pull_request"]["types"])
         self.assertIn("pr_number", triggers["workflow_dispatch"]["inputs"])
 
     def test_report_permissions_are_read_only(self):

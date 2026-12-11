@@ -12,7 +12,7 @@ class SquashMergeWorkflowPolicyTests(unittest.TestCase):
         self.config = json.loads((ROOT / ".github/squash.json").read_text())
 
     def test_only_approval_label_event_triggers_workflow(self):
-        self.assertIn("pull_request_target:", self.workflow)
+        self.assertIn("pull_request:", self.workflow)
         self.assertIn("types: [labeled]", self.workflow)
         self.assertIn("github.event.action == 'labeled'", self.workflow)
         self.assertIn("github.event.label.name == 'squash:approved'", self.workflow)

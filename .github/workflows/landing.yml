@@ -4,7 +4,7 @@ run-name: "Issue Landing #${{ inputs['issue-number'] || github.event.pull_reques
 # pull_request_target loads this workflow from the base branch. Both jobs that
 # execute repository code check out the default branch explicitly.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
   workflow_dispatch:
     inputs:
