@@ -30,6 +30,20 @@ def current_commit(root: Path) -> str | None:
     return commit if commit else None
 
 
+def worktree_is_dirty(root: Path) -> bool:
+    """Return whether tracked or untracked, non-ignored files differ from HEAD."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(f"unable to inspect benchmark checkout status: {exc}") from exc
+    return bool(result.stdout.strip())
+
+
 def validate_device_identity(data: dict) -> None:
     """Validate optional device identity fields before a result is published."""
     has_uuid = "device_uuid" in data
@@ -65,6 +79,9 @@ def attach_provenance(data: dict, commit: str | None, timestamp: str) -> dict:
 
 def write_provenance(result_path: Path, root: Path) -> None:
     """Update the completed temporary result in place with run provenance."""
+    if current_commit(root) is not None and worktree_is_dirty(root):
+        raise ValueError("benchmark checkout is dirty; refusing to publish an uncommitted source state")
+
     try:
         with result_path.open(encoding="utf-8") as result_file:
             data = json.load(result_file)
