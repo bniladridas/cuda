@@ -39,8 +39,8 @@ def worktree_is_dirty(root: Path) -> bool:
             capture_output=True,
             text=True,
         )
-    except (OSError, subprocess.CalledProcessError):
-        return False
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(f"unable to inspect benchmark checkout status: {exc}") from exc
     return bool(result.stdout.strip())
 
 
