@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -115,6 +116,17 @@ class ProvenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checkout is dirty"):
                 write_provenance(result_path, root)
             self.assertEqual(result_path.read_text(encoding="utf-8"), original)
+
+    def test_git_status_failure_refuses_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            completed = subprocess.CompletedProcess(
+                args=["git", "rev-parse"], returncode=0, stdout="a" * 40 + "\\n", stderr=""
+            )
+            failure = subprocess.CalledProcessError(128, ["git", "status"], stderr="index unreadable")
+            with patch("provenance.subprocess.run", side_effect=[completed, failure]):
+                with self.assertRaisesRegex(ValueError, "unable to inspect benchmark checkout status"):
+                    worktree_is_dirty(root)
 
     def test_current_commit_is_full_sha_inside_repository(self):
         root = Path(__file__).resolve().parents[2]
