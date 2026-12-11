@@ -33,8 +33,8 @@ int main() {
   host::check(host::attention_reference({}, {}, {}, max, 2, 1, 1).empty(),
               "attention_reference", "score shape multiplication overflow");
   host::check(host::attention_reference({}, {}, {}, max, 1, 1, 2).empty(),
-              "attention_reference", "output shape multiplication overflow");
-
+              "attention_reference",
+              "output shape multiplication overflow");
 
   std::vector<double> scores = {1.0};
   std::vector<double> probabilities = {1.0};
