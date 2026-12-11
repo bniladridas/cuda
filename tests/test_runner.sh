@@ -98,6 +98,20 @@ for invalid in true tru 2 yes; do
   }
 done
 
+# An explicitly empty value is invalid, unlike an unset variable.
+: > "$TMP/log"
+if PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
+  BUILD_DIR="$TMP/build" GPU_REQUIRED="" "$ROOT/runners/test.sh" >"$TMP/empty.log" 2>&1; then
+  echo "empty GPU_REQUIRED was unexpectedly accepted" >&2
+  exit 1
+fi
+grep -q "invalid GPU_REQUIRED=''; expected 0 or 1" "$TMP/empty.log"
+[ ! -s "$TMP/log" ] || {
+  echo "CTest ran for empty GPU_REQUIRED" >&2
+  cat "$TMP/log" >&2
+  exit 1
+}
+
 # GPU_REQUIRED=1 rejects a skipped GPU test, without re-running the suite.
 : > "$TMP/log"
 if PATH="$TMP/bin:$PATH" MOCK_MODE=skip MOCK_LOG="$TMP/log" \
